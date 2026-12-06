@@ -58,7 +58,7 @@
     get tokens() { return readJSON('week.tokens', null); },
     set tokens(v) { if (v) writeJSON('week.tokens', v); else removeKey('week.tokens'); },
     // True when this sign-in may read your files (needed to browse OneDrive for the plan file).
-    canRead: function () { return /(^|\s)Files\.Read(\s|$)/i.test((this.tokens || {}).scope || ''); },
+    canRead: function () { return /(^|[\s/])Files\.Read(\s|$)/i.test((this.tokens || {}).scope || ''); },
     login: function (selectAccount, consent) {
       var verifier = b64url(crypto.getRandomValues(new Uint8Array(32)));
       var state = b64url(crypto.getRandomValues(new Uint8Array(16)));
