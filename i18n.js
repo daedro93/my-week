@@ -65,6 +65,9 @@
     'Nothing to pick in this folder.': 'No hay nada que escoger en esta carpeta.',
     'Could not open this folder. Check your internet and try again.': 'No se pudo abrir esta carpeta. Revisa tu internet e inténtalo de nuevo.',
     'Could not open that file.': 'No se pudo abrir ese archivo.',
+    'To browse your OneDrive, sign in again and allow the app to read your files. It only reads; it never changes them.':
+      'Para ver tu OneDrive, inicia sesión otra vez y permite que la app lea tus archivos. Solo lee; nunca los cambia.',
+    'Sign in again': 'Iniciar sesión otra vez',
     'Choose a different plan file': 'Escoger otro archivo de plan', 'Plan file': 'Archivo de plan', 'updated': 'actualizado',
     'this device (demo)': 'este aparato (demo)',
     'That plan file is no longer in OneDrive (moved or deleted). The app keeps using the last copy. Choose the file again.':

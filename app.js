@@ -57,7 +57,9 @@
   var Auth = {
     get tokens() { return readJSON('week.tokens', null); },
     set tokens(v) { if (v) writeJSON('week.tokens', v); else removeKey('week.tokens'); },
-    login: function (selectAccount) {
+    // True when this sign-in may read your files (needed to browse OneDrive for the plan file).
+    canRead: function () { return /(^|\s)Files\.Read(\s|$)/i.test((this.tokens || {}).scope || ''); },
+    login: function (selectAccount, consent) {
       var verifier = b64url(crypto.getRandomValues(new Uint8Array(32)));
       var state = b64url(crypto.getRandomValues(new Uint8Array(16)));
       sessionStorage.setItem('week.pkce', JSON.stringify({ verifier: verifier, state: state }));
@@ -67,6 +69,7 @@
           code_challenge: b64url(h), code_challenge_method: 'S256', state: state, response_mode: 'query'
         });
         if (selectAccount) p.set('prompt', 'select_account');
+        if (consent) p.set('prompt', 'consent');
         location.assign(AUTH_BASE + '/authorize?' + p);
       });
     },
@@ -87,7 +90,7 @@
         return r.json().then(function (j) {
           if (!r.ok) { var e = new Error(j.error_description || j.error); e.code = j.error || 'error'; throw e; }
           var old = self.tokens || {};
-          var t = { access: j.access_token, exp: now() + j.expires_in * 1000, refresh: j.refresh_token || old.refresh, oid: old.oid, name: old.name };
+          var t = { access: j.access_token, exp: now() + j.expires_in * 1000, refresh: j.refresh_token || old.refresh, oid: old.oid, name: old.name, scope: j.scope || '' };
           if (j.id_token) { var c = decodeJwt(j.id_token); t.oid = c.oid || c.sub; t.name = c.name || c.preferred_username || ''; }
           self.tokens = t;
         });
@@ -122,6 +125,7 @@
     }).then(function (r) {
       if (r.status === 401 && retry) { var t = Auth.tokens; if (t) Auth.tokens = Object.assign({}, t, { exp: 0 }); return graph(path, opts, false); }
       if (r.status === 404) return null;
+      if (r.status === 403) { var d = new Error('OneDrive error 403'); d.denied = true; throw d; }
       if (!r.ok) throw new Error('OneDrive error ' + r.status);
       return r.status === 204 ? null : r.json();
     });
@@ -317,6 +321,15 @@
       });
       box.appendChild(crumbs);
       var list = el('div', 'flist'); list.appendChild(el('p', 'muted', L.t('Loading…'))); box.appendChild(list);
+      // Signed in before the app could read files: ask once to allow it.
+      function askPermission() {
+        list.innerHTML = '';
+        list.appendChild(el('p', 'warnline', L.t('To browse your OneDrive, sign in again and allow the app to read your files. It only reads; it never changes them.')));
+        var b = el('button', 'nextbtn', L.t('Sign in again')); b.type = 'button';
+        b.addEventListener('click', function () { Auth.login(false, true); });
+        list.appendChild(b);
+      }
+      if (Auth.tokens && Auth.tokens.scope && !Auth.canRead()) return askPermission();
       box.appendChild(el('p', 'muted small', L.t('Only folders and .json files are shown. The app only reads the file, it never changes it.')));
       var here = trail[trail.length - 1];
       listFolder(here.id).then(function (items) {
@@ -344,6 +357,7 @@
         });
       }).catch(function (e) {
         if (e && e.needLogin) { close(); return screenSignIn(L.t('Your sign-in expired. Tap below to sign in again.')); }
+        if (e && e.denied) return askPermission();
         list.innerHTML = ''; list.appendChild(el('p', 'warnline', L.t('Could not open this folder. Check your internet and try again.')));
       });
     }
