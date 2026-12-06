@@ -168,3 +168,7 @@ main{max-width:640px;margin:0 auto;padding:16px 16px 56px}
 .ficon{flex:0 0 auto}
 .fname{flex:1;min-width:0;overflow-wrap:anywhere}
 .where{margin:4px 0 8px;font-weight:600;font-size:14px;overflow-wrap:anywhere}
+
+/* settings button in the header */
+.gear{border:1px solid var(--line);background:var(--card);border-radius:10px;min-width:40px;min-height:36px;font-size:18px;line-height:1;cursor:pointer;color:var(--ink)}
+.gear:focus-visible{outline:3px solid var(--accent);outline-offset:2px}

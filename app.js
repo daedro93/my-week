@@ -352,7 +352,7 @@
 
   /* ---------- gate screens (shown before the app opens) ---------- */
   function gate(build) {
-    $('#main').hidden = true; $('#tabsnav').hidden = true; $('#sub').textContent = '';
+    $('#main').hidden = true; $('#tabsnav').hidden = true; $('#gearBtn').hidden = true; $('#sub').textContent = '';
     var g = $('#gate'); g.innerHTML = ''; g.hidden = false;
     var box = el('div', 'gatebox'); g.appendChild(box); build(box);
   }
@@ -431,6 +431,12 @@
     document.querySelectorAll('.tab').forEach(function (b) { b.setAttribute('aria-selected', b.dataset.v === v ? 'true' : 'false'); });
     if (v === 'settings') renderSettings();
     window.scrollTo(0, 0);
+    scrollTab();
+  }
+  // Keep the chosen tab visible in the tab row (it scrolls sideways on phones).
+  function scrollTab() {
+    var b = document.querySelector('.tab[aria-selected="true"]');
+    if (b) try { b.scrollIntoView({ inline: 'nearest', block: 'nearest' }); } catch (e) {}
   }
 
   /* ---------- Day tab: the timeline ---------- */
@@ -638,6 +644,7 @@
       Object.keys(Progress.d.shop).forEach(function (k) { Progress.d.shop[k] = { on: 0, updated: now() }; });
       Progress.save(); renderShop();
     });
+    $('#gearBtn').addEventListener('click', function () { show('settings'); scrollTab(); });
     $('#pickPlan').addEventListener('click', function () { openPicker(function () { renderAll(); renderSettings(); }); });
     $('#planFile').addEventListener('change', function () { readPicked($('#planFile'), function () { renderAll(); renderSettings(); }); });
     $('#downloadPlan').addEventListener('click', function () {
@@ -661,7 +668,7 @@
 
   function openApp() {
     if (!Plan.data && !Plan.load()) return screenNeedPlan();
-    $('#gate').hidden = true; $('#main').hidden = false; $('#tabsnav').hidden = false;
+    $('#gate').hidden = true; $('#main').hidden = false; $('#tabsnav').hidden = false; $('#gearBtn').hidden = false;
     $('#sub').textContent = L.t('Tap through your day, one step at a time.');
     sel = Plan.data.openOn === 'today' ? todayPos : 0;
     buildTabs(); wireOnce(); applyLayout(); renderAll(); showSync();
