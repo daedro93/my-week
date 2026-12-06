@@ -1,0 +1,115 @@
+/*
+ * i18n.js: English / Spanish.
+ * The app is written in English. When Español is picked (top right), this file swaps the app's
+ * own words (buttons, tabs, day names, block names, word times like "After class") for Spanish.
+ * The day steps themselves have their Spanish written next to the English in data.js.
+ * To add a word: put 'English': 'Español' in ES below.
+ */
+(function () {
+  var KEY = 'week.lang';
+  var saved = null;
+  try { saved = localStorage.getItem(KEY); } catch (e) {}
+  var lang = saved === 'es' || saved === 'en' ? saved
+    : ((navigator.language || '').toLowerCase().indexOf('es') === 0 ? 'es' : 'en');
+  document.documentElement.lang = lang;
+
+  var ES = {
+    // tabs and buttons
+    'Day': 'Día', 'Week': 'Semana', 'Workout': 'Ejercicio', 'Food': 'Comida', 'Menu': 'Menú', 'Shopping': 'Compras',
+    'Vertical': 'Vertical', 'Horizontal': 'Horizontal',
+    'Back one step': 'Un paso atrás', 'Start this day over': 'Empezar el día de nuevo',
+    'Done, next step': 'Listo, siguiente paso', 'Finish the day': 'Terminar el día',
+    'Day complete. Put the phone down.': 'Día completo. Suelta el teléfono.',
+    'of': 'de', 'Guide': 'Guía', 'Clear shopping checks': 'Borrar marcas de compras',
+    'Tap through your day, one step at a time. Progress saves on this phone.':
+      'Avanza por tu día, un paso a la vez. El progreso se guarda en este teléfono.',
+    'Timeline direction': 'Dirección de la línea', 'Sections': 'Secciones', 'Language': 'Idioma',
+
+    'Tap through your day, one step at a time.': 'Avanza por tu día, un paso a la vez.',
+    'Settings': 'Ajustes',
+
+    // sign-in, owner lock, plan
+    'Almost ready': 'Casi listo',
+    'This app is not connected to Microsoft yet. Follow SETUP.md, step 2.': 'Esta app todavía no está conectada a Microsoft. Sigue SETUP.md, paso 2.',
+    'Try demo mode': 'Probar modo demo',
+    'Your private weekly planner.': 'Tu planificador semanal privado.',
+    'Sign in with the Microsoft account that has your OneDrive. Your plan stays in your OneDrive.':
+      'Inicia sesión con la cuenta de Microsoft que tiene tu OneDrive. Tu plan se queda en tu OneDrive.',
+    'Sign in with Microsoft': 'Iniciar sesión con Microsoft',
+    'Sign-in check failed. Please try again.': 'Falló la verificación de inicio de sesión. Inténtalo de nuevo.',
+    'Your sign-in expired. Tap below to sign in again.': 'Tu sesión expiró. Toca abajo para entrar de nuevo.',
+    'One last step': 'Un último paso',
+    'This is your owner code. Send it to Claude, or paste it into config.js as OWNER_HASH. After that, only your account can open this app.':
+      'Este es tu código de dueño. Envíaselo a Claude, o pégalo en config.js como OWNER_HASH. Después de eso, solo tu cuenta puede abrir esta app.',
+    'Copy code': 'Copiar código', 'Copied ✓': 'Copiado ✓', 'Select the code and copy it.': 'Selecciona el código y cópialo.',
+    'Private app': 'App privada', 'This app only works for its owner.': 'Esta app solo funciona para su dueño.',
+    'Use a different account': 'Usar otra cuenta',
+    'Load your plan': 'Carga tu plan',
+    'Pick your plan file (my-week-plan.json). It is saved in your OneDrive under Apps › My Week, so every device you sign in on gets it.':
+      'Escoge tu archivo de plan (my-week-plan.json). Se guarda en tu OneDrive en Aplicaciones › My Week, así cada aparato donde entres lo recibe.',
+    'Choose plan file': 'Escoger archivo de plan',
+    'Could not reach OneDrive. If you already loaded a plan, check your internet and reopen the app.':
+      'No se pudo conectar con OneDrive. Si ya cargaste un plan, revisa tu internet y abre la app otra vez.',
+    'That file is not a plan file (it is not JSON).': 'Ese archivo no es un archivo de plan (no es JSON).',
+    'This is not a My Week plan file.': 'Este no es un archivo de plan de My Week.',
+    'Saving…': 'Guardando…', 'Plan loaded ✓': 'Plan cargado ✓',
+    'Nothing here yet. Add it to your plan file.': 'Todavía no hay nada aquí. Agrégalo a tu archivo de plan.',
+
+    // settings and sync
+    'Your plan': 'Tu plan', 'Load a plan file': 'Cargar un archivo de plan', 'Download my plan': 'Descargar mi plan',
+    'To change your plan: download it, edit it, then load it again. Every device gets the new plan.':
+      'Para cambiar tu plan: descárgalo, edítalo y cárgalo otra vez. Todos tus aparatos reciben el plan nuevo.',
+    'Account and sync': 'Cuenta y sincronización', 'Sync now': 'Sincronizar ahora', 'Sign out': 'Cerrar sesión',
+    'Signed in as': 'Sesión iniciada como', 'loaded': 'cargado', 'never': 'nunca', 'Last sync': 'Última sincronización',
+    'Synced': 'Sincronizado', 'Syncing…': 'Sincronizando…', 'Not synced yet': 'Todavía sin sincronizar',
+    'Demo': 'Demo', 'Demo mode': 'Modo demo', 'Demo mode: nothing is sent to OneDrive.': 'Modo demo: no se envía nada a OneDrive.',
+
+    // week tab
+    'The week at a glance': 'La semana de un vistazo', 'Rules that matter most': 'Las reglas más importantes',
+    'Plan': 'Plan', 'Night': 'Noche',
+
+    // day names
+    'Monday': 'Lunes', 'Tuesday': 'Martes', 'Wednesday': 'Miércoles', 'Thursday': 'Jueves',
+    'Friday': 'Viernes', 'Saturday': 'Sábado', 'Sunday': 'Domingo',
+    'Mon': 'Lun', 'Tue': 'Mar', 'Wed': 'Mié', 'Thu': 'Jue', 'Fri': 'Vie', 'Sat': 'Sáb', 'Sun': 'Dom',
+
+    // block names (data.js)
+    'Early': 'Temprano', 'Morning': 'Mañana', 'Late morning': 'Media mañana', 'Work': 'Trabajo',
+    'Afternoon': 'Tarde', 'Evening': 'Noche',
+
+    // word times (data.js)
+    'After class': 'Después de clase', 'Before bed': 'Antes de dormir', 'Dinner': 'Cena',
+    'Family up': 'Familia despierta', 'Before 11': 'Antes de las 11', 'Tonight': 'Esta noche'
+  };
+
+  // Translate one of the app's own words. Unknown words are left as they are.
+  function t(s) { return lang === 'es' && ES[s] != null ? ES[s] : s; }
+
+  // Times: "5:30 AM" becomes "5:30 a.m."; word times go through the list above.
+  function time(s) {
+    if (lang !== 'es') return s;
+    if (ES[s] != null) return ES[s];
+    return s.replace(/ AM$/, ' a.m.').replace(/ PM$/, ' p.m.');
+  }
+
+  // Pick the Spanish version of your own text when there is one.
+  function pick(en, es) { return lang === 'es' && es ? es : en; }
+
+  function set(l) { try { localStorage.setItem(KEY, l); } catch (e) {} location.reload(); }
+
+  // Static page text: elements with data-t get translated; data-lang="en"/"es" blocks show for one language.
+  document.querySelectorAll('[data-t]').forEach(function (el) { el.textContent = t(el.textContent.trim()); });
+  document.querySelectorAll('[data-t-label]').forEach(function (el) { el.setAttribute('aria-label', t(el.getAttribute('aria-label'))); });
+  document.querySelectorAll('[data-lang]').forEach(function (el) { el.hidden = el.getAttribute('data-lang') !== lang; });
+
+  // Language switch in the header.
+  document.querySelectorAll('[data-setlang]').forEach(function (b) {
+    var l = b.getAttribute('data-setlang');
+    b.setAttribute('aria-pressed', l === lang ? 'true' : 'false');
+    b.addEventListener('click', function () { if (l !== lang) set(l); });
+  });
+  var g = document.getElementById('guideLink');
+  if (g) g.href = 'guide.html#' + lang;
+
+  window.I18N = { lang: lang, t: t, time: time, pick: pick, set: set };
+})();
