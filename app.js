@@ -520,15 +520,20 @@
     week: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
     food: '<path d="M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10M16 21V3c-2 1.5-3 4-3 7v3h3"/>',
     shop: '<path d="M3 4h2l2.4 11h10.2L20 8H6.3"/><circle cx="9" cy="19" r="1.5"/><circle cx="17" cy="19" r="1.5"/>',
-    more: '<path d="M4 7h16M4 12h16M4 17h16"/>'
+    more: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+    work: '<path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/>',
+    menu: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h3"/>',
+    settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+    guide: '<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5M8 7h7"/>'
   };
-  var BAR = [['day', 'Day'], ['week', 'Week'], ['food', 'Food'], ['shop', 'Shopping'], ['more', 'More']];
-  var IN_MORE = ['work', 'menu', 'settings'];
+  function svgIcon(k) { return '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + ICON[k] + '</svg>'; }
+  var BAR = [['day', 'Day'], ['week', 'Week'], ['work', 'Workout'], ['shop', 'Shopping'], ['more', 'More']];
+  var IN_MORE = ['food', 'menu', 'settings'];
   function buildTabs() {
     var tabsEl = $('#tabs'); tabsEl.innerHTML = '';
     BAR.forEach(function (t) {
       var b = el('button', 'tab'); b.type = 'button'; b.dataset.v = t[0];
-      b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + ICON[t[0]] + '</svg>';
+      b.innerHTML = svgIcon(t[0]);
       b.appendChild(el('span', null, L.t(t[1])));
       b.addEventListener('click', function () { if (t[0] === 'more') openMore(); else show(t[0]); });
       tabsEl.appendChild(b);
@@ -544,14 +549,16 @@
   function openMore() {
     var s = makeSheet(L.t('More')), box = s.box;
     var list = el('div', 'morelist');
-    [['work', '💪', 'Workout'], ['menu', '📋', 'Menu'], ['settings', '⚙', 'Settings']].forEach(function (t) {
+    [['food', 'Food'], ['menu', 'Menu'], ['settings', 'Settings']].forEach(function (t) {
       var b = el('button', 'frow' + (current === t[0] ? ' file' : '')); b.type = 'button';
-      b.appendChild(el('span', 'moreicon', t[1])); b.appendChild(el('span', null, L.t(t[2])));
+      var ic = el('span', 'moreicon'); ic.innerHTML = svgIcon(t[0]);
+      b.appendChild(ic); b.appendChild(el('span', null, L.t(t[1])));
       b.addEventListener('click', function () { s.close(); show(t[0]); });
       list.appendChild(b);
     });
     var g = el('a', 'frow'); g.href = 'guide.html' + (L.lang === 'es' ? '#es' : '');
-    g.appendChild(el('span', 'moreicon', '📖')); g.appendChild(el('span', null, L.t('Guide')));
+    var gi = el('span', 'moreicon'); gi.innerHTML = svgIcon('guide');
+    g.appendChild(gi); g.appendChild(el('span', null, L.t('Guide')));
     list.appendChild(g);
     box.appendChild(list);
   }

@@ -351,3 +351,5 @@ main{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
 .morelist{display:grid;gap:8px}
 .morelist .frow{min-height:56px;font-size:17px;font-weight:600;color:var(--ink);text-decoration:none}
 .moreicon{width:28px;text-align:center;font-size:20px}
+.moreicon{display:inline-flex;align-items:center;justify-content:center;color:var(--accent)}
+.moreicon svg{width:24px;height:24px}
