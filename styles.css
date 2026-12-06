@@ -296,3 +296,17 @@ main{padding-bottom:96px}
 .itmore input:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .spent{font-weight:700;color:var(--accent);margin:0 0 6px}
 .addline{margin:0 0 6px}
+/* Assign by store: store buttons that look like buttons, the step line, unplaced things */
+.storebtn{border:2px solid var(--accent);background:var(--card);color:var(--ink);border-radius:12px;padding:10px 14px;font-weight:700;font-size:15px;cursor:pointer;min-height:46px}
+.storebtn[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);box-shadow:0 2px 8px rgba(0,0,0,.25)}
+.storebtn:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.storebar.on .storerow{gap:8px}
+.stepline{margin:0;font-weight:700;font-size:15px;color:var(--ink)}
+.autostore{padding:10px;border-radius:10px}
+.itemsearch{margin:0 0 8px;min-height:44px}
+.storegroup.unplaced{background:var(--warn-soft);border-radius:10px;padding:2px 10px 6px;margin:8px -10px}
+.storegroup.unplaced .storehead{color:var(--warn);align-items:center;gap:8px}
+.storegroup.unplaced .storehead > span:first-child{flex:1}
+.itmore .idel{flex:0 0 auto;min-height:38px}
+.slist > .itemsearch{width:calc(100% - 32px);display:block}
+.slist > .storegroup.unplaced{margin:8px 8px;padding:2px 8px 6px}
