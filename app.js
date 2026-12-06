@@ -18,9 +18,10 @@
   var DEMO = IS_LOCAL && new URLSearchParams(location.search).has('demo');
   var AUTH_BASE = 'https://login.microsoftonline.com/consumers/oauth2/v2.0';
   var GRAPH = 'https://graph.microsoft.com/v1.0';
-  // Read your files (to open the plan file you pick, wherever it is) and write only to the
-  // app's own folder (Apps > My Week, for progress). It never changes or deletes your files.
-  var SCOPES = 'openid profile offline_access Files.Read Files.ReadWrite.AppFolder';
+  // Files: to open the plan file you pick, and to save your meals file next to it
+  // (my-week-meals.json). Those are the only files it writes, plus progress in Apps > My Week.
+  var SCOPES = 'openid profile offline_access Files.ReadWrite Files.ReadWrite.AppFolder';
+  var MEALS_NAME = 'my-week-meals.json';
   var REDIRECT_URI = location.origin + location.pathname.replace(/index\.html$/, '');
   var PLAN_PATH = '/me/drive/special/approot:/plan.json';
   var PROGRESS_PATH = '/me/drive/special/approot:/progress.json';
@@ -58,7 +59,7 @@
     get tokens() { return readJSON('week.tokens', null); },
     set tokens(v) { if (v) writeJSON('week.tokens', v); else removeKey('week.tokens'); },
     // True when this sign-in may read your files (needed to browse OneDrive for the plan file).
-    canRead: function () { return /(^|[\s/])Files\.Read(\s|$)/i.test((this.tokens || {}).scope || ''); },
+    canRead: function () { return /(^|[\s/])Files\.ReadWrite(\s|$)/i.test((this.tokens || {}).scope || ''); },
     login: function (selectAccount, consent) {
       var verifier = b64url(crypto.getRandomValues(new Uint8Array(32)));
       var state = b64url(crypto.getRandomValues(new Uint8Array(16)));
@@ -169,7 +170,7 @@
       return readFile('/me/drive/items/' + enc(item.id)).then(function (f) {
         if (!f) throw new Error(L.t('Could not open that file.'));
         try { P.expand(f.data); } catch (e) { throw new Error(L.t(e.message)); }
-        Progress.d.src = { id: item.id, name: item.name, where: drivePath(item), updated: now() };
+        Progress.d.src = { id: item.id, name: item.name, where: drivePath(item), folderId: (item.parentReference || {}).id || null, updated: now() };
         self.keep(f.data, f.meta);
         Progress.save();
       }, function (e) {
@@ -202,6 +203,68 @@
           self.broken = '';
           self.keep(f.data, f.meta);
           return true;
+        });
+      });
+    }
+  };
+
+  /* ---------- meals (Food tab): saved as my-week-meals.json next to your plan file ---------- */
+  // Each meal: { id, type: breakfast|lunch|dinner, name, days: [monday..], notes, ingredients: [{ name, qty, group }], updated }.
+  // A removed meal stays as { id, deleted: true, updated } so other devices remove it too.
+  var MEAL_TYPES = ['breakfast', 'lunch', 'dinner'];
+  var GROUPS = ['Meat', 'Vegetables', 'Dairy & eggs', 'Bread & tortillas', 'Pantry', 'Spices & sauces', 'Other'];
+  function toMap(arr) { var m = {}; (arr || []).forEach(function (x) { if (x && x.id) m[x.id] = x; }); return m; }
+  function toArr(map) {
+    return Object.keys(map || {}).map(function (k) { return map[k]; }).sort(function (a, b) {
+      return (MEAL_TYPES.indexOf(a.type) - MEAL_TYPES.indexOf(b.type)) || String(a.id).localeCompare(String(b.id));
+    });
+  }
+  var Meals = {
+    d: readJSON('week.meals', null),
+    dirty: readJSON('week.mealsDirty', false),
+    list: function (type) {
+      return toArr(this.d).filter(function (m) { return !m.deleted && m.type === type; }).sort(function (a, b) {
+        var da = Math.min.apply(null, (a.days || []).map(function (d) { return P.ORDER.indexOf(d); }).concat([9]));
+        var db = Math.min.apply(null, (b.days || []).map(function (d) { return P.ORDER.indexOf(d); }).concat([9]));
+        return da - db || String(a.name).localeCompare(String(b.name));
+      });
+    },
+    put: function (m) { m.updated = now(); this.d = this.d || {}; this.d[m.id] = m; this.save(); },
+    remove: function (id) { this.d[id] = { id: id, deleted: true, updated: now() }; this.save(); },
+    save: function () {
+      writeJSON('week.meals', this.d); this.dirty = true; writeJSON('week.mealsDirty', true);
+      Sync.schedule();
+    },
+    // Where the meals file lives: next to the plan file you picked (or in the app folder).
+    where: function () {
+      var src = Progress.d.src;
+      if (!src || !src.id) return Promise.resolve('/me/drive/special/approot:/' + MEALS_NAME);
+      if (src.folderId) return Promise.resolve('/me/drive/items/' + enc(src.folderId) + ':/' + MEALS_NAME);
+      return graph('/me/drive/items/' + enc(src.id) + '?$select=id,parentReference').then(function (m) {
+        if (!m || !m.parentReference || !m.parentReference.id) return null;
+        src.folderId = m.parentReference.id; writeJSON('week.progress', Progress.d);
+        return '/me/drive/items/' + enc(src.folderId) + ':/' + MEALS_NAME;
+      });
+    },
+    // Merge with the file in OneDrive (newest edit of each meal wins), then save it back if needed.
+    // Resolves true if what you see changed. A file you broke by hand is never overwritten (it throws).
+    sync: function () {
+      var self = this;
+      return this.where().then(function (path) {
+        if (!path) return false;
+        return readFile(path).then(function (f) {
+          var before = JSON.stringify(self.d || {});
+          var remote = f && f.data && Array.isArray(f.data.meals) ? toMap(f.data.meals) : null;
+          if (f && !remote) throw new Error('The meals file is not in the right format');
+          self.d = mergeMap(self.d || {}, remote || {});
+          writeJSON('week.meals', self.d);
+          var changed = JSON.stringify(self.d) !== before;
+          if (!self.dirty && f && JSON.stringify(toArr(self.d)) === JSON.stringify(toArr(remote))) return changed;
+          return writeFile(path, {
+            format: 'my-week-meals/1',
+            about: 'Your meals for the My Week app. Edit them in the app (Food tab), or here.',
+            meals: toArr(self.d)
+          }).then(function () { self.dirty = false; writeJSON('week.mealsDirty', false); return changed; });
         });
       });
     }
@@ -255,6 +318,9 @@
         }
       }).then(function () { return Plan.pull(); }).then(function (c) {
         planChanged = c;
+        return Meals.sync();
+      }).then(function (mc) {
+        if (mc) planChanged = true;
         self.last = now(); writeJSON('week.lastSync', self.last); self.failed = false; self.needLogin = false;
       }).catch(function (e) {
         console.warn('sync', e); self.dirty = true; self.failed = true; self.needLogin = !!(e && e.needLogin);
@@ -324,7 +390,7 @@
       // Signed in before the app could read files: ask once to allow it.
       function askPermission() {
         list.innerHTML = '';
-        list.appendChild(el('p', 'warnline', L.t('To browse your OneDrive, sign in again and allow the app to read your files. It only reads; it never changes them.')));
+        list.appendChild(el('p', 'warnline', L.t('To browse your OneDrive and save your meals, sign in again and allow the app to use your files. It only opens your plan file and saves my-week-meals.json next to it.')));
         var b = el('button', 'nextbtn', L.t('Sign in again')); b.type = 'button';
         b.addEventListener('click', function () { Auth.login(false, true); });
         list.appendChild(b);
@@ -636,13 +702,139 @@
     showSync();
   }
 
+  /* ---------- Food tab: breakfast, lunch, dinner ---------- */
+  var mealType = MEAL_TYPES.indexOf(readJSON('week.mealType', 'breakfast')) >= 0 ? readJSON('week.mealType', 'breakfast') : 'breakfast';
+  var ADD_LABEL = { breakfast: '+ Add a breakfast', lunch: '+ Add a lunch', dinner: '+ Add a dinner' };
+  function daysLabel(days) {
+    var d = (days || []).slice().sort(function (a, b) { return P.ORDER.indexOf(a) - P.ORDER.indexOf(b); });
+    if (!d.length) return L.t('Any day');
+    if (d.length === 7) return L.t('Every day');
+    return d.map(function (x) { return L.t(LABEL[x]); }).join(', ');
+  }
+  function renderFood() {
+    document.querySelectorAll('#mealSeg button').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.m === mealType ? 'true' : 'false'); });
+    $('#addMeal').textContent = L.t(ADD_LABEL[mealType]);
+    var host = $('#mealList'); host.innerHTML = '';
+    var list = Meals.list(mealType);
+    if (!list.length) host.appendChild(el('p', 'muted', L.t('No meals here yet. Add one below.')));
+    list.forEach(function (m) {
+      var card = el('div', 'card meal');
+      var h = el('div', 'mealhead');
+      h.appendChild(el('h2', null, m.name));
+      h.appendChild(el('span', 'mealdays', daysLabel(m.days)));
+      card.appendChild(h);
+      if (m.notes) card.appendChild(el('p', 'muted', m.notes));
+      var ing = (m.ingredients || []).filter(function (i) { return i && i.name; });
+      if (ing.length) {
+        card.appendChild(el('div', 'sub', L.t('Ingredients')));
+        var ul = el('ul', 'ing');
+        ing.forEach(function (i) {
+          var li = el('li'); li.appendChild(el('span', null, i.name));
+          if (i.qty) li.appendChild(el('span', 'qty', i.qty));
+          ul.appendChild(li);
+        });
+        card.appendChild(ul);
+      } else card.appendChild(el('p', 'muted small', L.t('No ingredients yet.')));
+      var row = el('div', 'btnrow');
+      var eb = el('button', 'ghost', L.t('Edit')); eb.type = 'button'; eb.addEventListener('click', function () { openMealEditor(m); });
+      var rb = el('button', 'ghost danger', L.t('Remove')); rb.type = 'button';
+      rb.addEventListener('click', function () {
+        if (!window.confirm(L.t('Remove this meal?') + '\n' + m.name)) return;
+        Meals.remove(m.id); renderFood(); toast(L.t('Removed'));
+      });
+      row.appendChild(eb); row.appendChild(rb); card.appendChild(row);
+      host.appendChild(card);
+    });
+  }
+
+  // Add or edit one meal, in a sheet over the page.
+  function openMealEditor(meal) {
+    var isNew = !meal;
+    var m = JSON.parse(JSON.stringify(meal || { id: 'm-' + now().toString(36) + Math.random().toString(36).slice(2, 6), type: mealType, name: '', days: [], notes: '', ingredients: [] }));
+    if (!m.ingredients.length) m.ingredients.push({ name: '', qty: '', group: 'Other' });
+    var sheet = el('div', 'sheet'), box = el('form', 'sheetbox mealform');
+    sheet.setAttribute('role', 'dialog'); sheet.setAttribute('aria-modal', 'true');
+    sheet.appendChild(box); document.body.appendChild(sheet);
+    function close() { sheet.remove(); document.removeEventListener('keydown', onKey); }
+    function onKey(e) { if (e.key === 'Escape') close(); }
+    document.addEventListener('keydown', onKey);
+
+    var head = el('div', 'sheethead');
+    head.appendChild(el('h2', null, L.t(isNew ? 'New meal' : 'Edit meal')));
+    var x = el('button', 'ghost', L.t('Cancel')); x.type = 'button'; x.addEventListener('click', close); head.appendChild(x);
+    box.appendChild(head);
+
+    function field(label, input) { var w = el('label', 'field'); w.appendChild(el('span', 'flabel', L.t(label))); w.appendChild(input); box.appendChild(w); return input; }
+    var name = el('input'); name.type = 'text'; name.value = m.name; name.required = true; name.maxLength = 80; name.autocomplete = 'off';
+    field('Name', name);
+    var type = el('select');
+    MEAL_TYPES.forEach(function (t) { var o = el('option', null, L.t(t.charAt(0).toUpperCase() + t.slice(1))); o.value = t; if (t === m.type) o.selected = true; type.appendChild(o); });
+    field('Meal', type);
+
+    box.appendChild(el('span', 'flabel', L.t('Days')));
+    var dayRow = el('div', 'daypick');
+    P.ORDER.forEach(function (d) {
+      var b = el('button', 'chip', L.t(LABEL[d])); b.type = 'button';
+      b.setAttribute('aria-pressed', m.days.indexOf(d) >= 0 ? 'true' : 'false');
+      b.addEventListener('click', function () {
+        var on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+      b.dataset.d = d; dayRow.appendChild(b);
+    });
+    box.appendChild(dayRow);
+
+    var notes = el('textarea'); notes.rows = 3; notes.value = m.notes || '';
+    field('How to make it (optional)', notes);
+
+    box.appendChild(el('span', 'flabel', L.t('Ingredients')));
+    var ingBox = el('div', 'ingedit'); box.appendChild(ingBox);
+    function ingRow(i) {
+      var r = el('div', 'ingrow');
+      var n = el('input'); n.type = 'text'; n.placeholder = L.t('Ingredient'); n.value = i.name || ''; n.className = 'iname'; n.autocomplete = 'off';
+      var q = el('input'); q.type = 'text'; q.placeholder = L.t('Amount'); q.value = i.qty || ''; q.className = 'iqty'; q.autocomplete = 'off';
+      var g = el('select'); g.className = 'igroup'; g.setAttribute('aria-label', L.t('Group'));
+      GROUPS.forEach(function (gr) { var o = el('option', null, L.t(gr)); o.value = gr; if (gr === (i.group || 'Other')) o.selected = true; g.appendChild(o); });
+      var del = el('button', 'ghost idel', '✕'); del.type = 'button'; del.setAttribute('aria-label', L.t('Remove ingredient'));
+      del.addEventListener('click', function () { r.remove(); });
+      r.appendChild(n); r.appendChild(q); r.appendChild(g); r.appendChild(del);
+      ingBox.appendChild(r); return n;
+    }
+    m.ingredients.forEach(ingRow);
+    var addIng = el('button', 'ghost', L.t('+ Add ingredient')); addIng.type = 'button';
+    addIng.addEventListener('click', function () { ingRow({ group: 'Other' }).focus(); });
+    box.appendChild(addIng);
+
+    var foot = el('div', 'btnrow');
+    var save = el('button', 'nextbtn', L.t('Save meal')); save.type = 'submit';
+    foot.appendChild(save); box.appendChild(foot);
+
+    box.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var nm = name.value.trim();
+      if (!nm) { name.focus(); toast(L.t('Give the meal a name.')); return; }
+      m.name = nm; m.type = type.value; m.notes = notes.value.trim();
+      m.days = Array.prototype.filter.call(dayRow.children, function (b) { return b.getAttribute('aria-pressed') === 'true'; }).map(function (b) { return b.dataset.d; });
+      m.ingredients = Array.prototype.map.call(ingBox.children, function (r) {
+        return { name: r.querySelector('.iname').value.trim(), qty: r.querySelector('.iqty').value.trim(), group: r.querySelector('.igroup').value };
+      }).filter(function (i) { return i.name; });
+      Meals.put(m);
+      mealType = m.type; writeJSON('week.mealType', mealType);
+      close(); renderFood(); toast(L.t('Saved ✓'));
+    });
+    if (isNew) name.focus();
+  }
+
   /* ---------- draw everything ---------- */
   function renderAll() {
     $('#appname').textContent = Plan.data.name;
     document.title = Plan.data.name;
     buildChips(); renderDay(); renderWeek(); renderShop();
     renderCards('#c-work', Plan.data.tabs.work);
-    renderCards('#c-food', Plan.data.tabs.food);
+    renderFood();
+    // Other food cards from the plan file (recipes, tips). The old breakfast rotation is now the Breakfast section.
+    var tips = (Plan.data.tabs.food || []).filter(function (c) { return !Array.isArray(c.items); });
+    $('#tipsHead').hidden = !tips.length;
+    if (tips.length) renderCards('#c-food', tips); else $('#c-food').innerHTML = '';
     renderCards('#c-menu', Plan.data.tabs.menu);
     if (current === 'settings') renderSettings();
   }
@@ -660,6 +852,10 @@
       Progress.save(); renderShop();
     });
     $('#gearBtn').addEventListener('click', function () { show('settings'); scrollTab(); });
+    document.querySelectorAll('#mealSeg button').forEach(function (b) {
+      b.addEventListener('click', function () { mealType = b.dataset.m; writeJSON('week.mealType', mealType); renderFood(); });
+    });
+    $('#addMeal').addEventListener('click', function () { openMealEditor(null); });
     $('#pickPlan').addEventListener('click', function () { openPicker(function () { renderAll(); renderSettings(); }); });
     $('#planFile').addEventListener('change', function () { readPicked($('#planFile'), function () { renderAll(); renderSettings(); }); });
     $('#downloadPlan').addEventListener('click', function () {
@@ -687,6 +883,12 @@
     $('#sub').textContent = L.t('Tap through your day, one step at a time.');
     sel = Plan.data.openOn === 'today' ? todayPos : 0;
     buildTabs(); wireOnce(); applyLayout(); renderAll(); showSync();
+    // Demo on your computer only: #food, #week... opens that tab; #food-edit opens the first meal in the editor.
+    if (DEMO && location.hash) {
+      var h = location.hash.slice(1).split('-');
+      if (TABS.some(function (t) { return t[0] === h[0]; })) show(h[0]);
+      if (h[1] === 'edit') setTimeout(function () { var m = Meals.list(mealType)[0]; openMealEditor(m || null); }, 300);
+    }
   }
 
   /* ---------- start ---------- */
@@ -696,6 +898,11 @@
     }
     if (DEMO) {
       // Demo on your computer: uses a plan picked on this device, or demo-plan.js next to the app (never uploaded).
+      if (!Meals.d) {
+        var ms = document.createElement('script'); ms.src = 'demo-meals.js';
+        ms.onload = function () { if (window.DEMO_MEALS && !Meals.d) { Meals.d = toMap(window.DEMO_MEALS.meals); if (Plan.data) renderFood(); } };
+        document.body.appendChild(ms);
+      }
       if (Plan.load()) return openApp();
       var sc = document.createElement('script'); sc.src = 'demo-plan.js';
       sc.onload = function () { if (window.DEMO_PLAN) { Plan.raw = window.DEMO_PLAN; Plan.load(); } openApp(); };
@@ -714,7 +921,7 @@
         if (Plan.load()) openApp();
         return Sync.run().then(function (changed) {
           // Sign-in ran out (or the app asks for a new permission): sign in again once.
-          if (Sync.needLogin) return screenSignIn(L.t('Please sign in again. The app now also asks to read the plan file you pick.'));
+          if (Sync.needLogin) return screenSignIn(L.t('Please sign in again. The app now also asks to save your meals next to your plan file.'));
           if (!Plan.data) {
             if (!Auth.tokens) return screenSignIn();
             return screenNeedPlan(Sync.failed ? L.t('Could not reach OneDrive. If you already loaded a plan, check your internet and reopen the app.') : '');

@@ -78,6 +78,24 @@
     'Please sign in again. The app now also asks to read the plan file you pick.':
       'Inicia sesión otra vez. Ahora la app también pide leer el archivo de plan que escojas.',
 
+    // Food tab: meals
+    'Breakfast': 'Desayuno', 'Lunch': 'Almuerzo', 'Meal': 'Comida',
+    '+ Add a breakfast': '+ Agregar un desayuno', '+ Add a lunch': '+ Agregar un almuerzo', '+ Add a dinner': '+ Agregar una cena',
+    'Any day': 'Cualquier día', 'Every day': 'Todos los días', 'Ingredients': 'Ingredientes',
+    'No meals here yet. Add one below.': 'Todavía no hay comidas aquí. Agrega una abajo.',
+    'No ingredients yet.': 'Todavía sin ingredientes.', 'Edit': 'Editar', 'Remove': 'Quitar',
+    'Remove this meal?': '¿Quitar esta comida?', 'Removed': 'Quitada', 'New meal': 'Comida nueva', 'Edit meal': 'Editar comida',
+    'Cancel': 'Cancelar', 'Name': 'Nombre', 'Days': 'Días', 'How to make it (optional)': 'Cómo se hace (opcional)',
+    'Ingredient': 'Ingrediente', 'Amount': 'Cantidad', 'Group': 'Grupo', 'Remove ingredient': 'Quitar ingrediente',
+    '+ Add ingredient': '+ Agregar ingrediente', 'Save meal': 'Guardar comida', 'Saved ✓': 'Guardado ✓',
+    'Give the meal a name.': 'Ponle nombre a la comida.', 'Recipes and tips': 'Recetas y consejos',
+    'Meat': 'Carne', 'Vegetables': 'Verduras', 'Dairy & eggs': 'Lácteos y huevos', 'Bread & tortillas': 'Pan y tortillas',
+    'Pantry': 'Despensa', 'Spices & sauces': 'Especias y salsas', 'Other': 'Otro',
+    'To browse your OneDrive and save your meals, sign in again and allow the app to use your files. It only opens your plan file and saves my-week-meals.json next to it.':
+      'Para ver tu OneDrive y guardar tus comidas, inicia sesión otra vez y permite que la app use tus archivos. Solo abre tu archivo de plan y guarda my-week-meals.json a su lado.',
+    'Please sign in again. The app now also asks to save your meals next to your plan file.':
+      'Inicia sesión otra vez. Ahora la app también pide guardar tus comidas junto a tu archivo de plan.',
+
     // settings and sync
     'Your plan': 'Tu plan', 'Load a plan file': 'Cargar un archivo de plan', 'Download my plan': 'Descargar mi plan',
     'To change your plan: download it, edit it, then load it again. Every device gets the new plan.':
