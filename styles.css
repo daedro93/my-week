@@ -320,3 +320,6 @@ main{padding-bottom:96px}
 .itmore{padding-left:36px;align-items:center}
 .itmore + .itmore{margin-top:-2px}
 .itmore input:first-child{flex:0 0 80px}
+.bulkrow{display:grid;gap:4px;border-top:1px solid var(--line);padding-top:8px}
+.bulkrow .btnrow{margin:0;gap:6px}
+.bulkrow .ghost{background:var(--card);font-weight:600}

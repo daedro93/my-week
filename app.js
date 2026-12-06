@@ -1240,9 +1240,9 @@
     // 1. Stores, at the top. Assigning: pick a store, then tap the things you buy there.
     var sbar = el('div', 'storebar' + (assigning ? ' on' : ''));
     var stitle = el('div', 'storetitle');
-    stitle.appendChild(el('b', null, assigning ? L.t('Assign by store') : L.t('Stores')));
+    stitle.appendChild(el('b', null, assigning ? L.t('Assign store') : L.t('Stores')));
     if (listTab === 'buy') {
-      var sb = el('button', assigning ? 'nextbtn slim' : 'ghost small', assigning ? L.t('Done') : '🏪 ' + L.t('Assign by store')); sb.type = 'button';
+      var sb = el('button', assigning ? 'nextbtn slim' : 'ghost small', assigning ? L.t('Done') : '🏪 ' + L.t('Assign store')); sb.type = 'button';
       sb.addEventListener('click', function () { sortStore = assigning ? null : ''; renderShop(); });
       stitle.appendChild(sb);
     }
@@ -1281,19 +1281,24 @@
     });
     srow.appendChild(plus);
     sbar.appendChild(srow);
-    if (assigning && sortStore) {
-      var bulk = el('div', 'btnrow');
-      var all = el('button', 'ghost small', L.t('Put the rest in') + ' ' + sortStore); all.type = 'button';
-      all.addEventListener('click', function () {
-        items.forEach(function (it) { if (!it.state && !it.store) { it.store = sortStore; remember(it); } });
-        saveList(l);
-      });
-      var every = el('button', 'ghost small', L.t('Put all in') + ' ' + sortStore); every.type = 'button';
-      every.addEventListener('click', function () {
-        items.forEach(function (it) { if (!it.state) { it.store = sortStore; remember(it); } });
-        saveList(l);
-      });
-      bulk.appendChild(all); bulk.appendChild(every); sbar.appendChild(bulk);
+    if (assigning) {
+      // Bulk: put many things in the picked store at once (or take them all out).
+      var bulk = el('div', 'bulkrow');
+      bulk.appendChild(el('span', 'flabel', L.t('Bulk selection') + (sortStore ? ' → ' + sortStore : '')));
+      var brow = el('div', 'btnrow');
+      function bulkBtn(label, fn) {
+        var b = el('button', 'ghost', L.t(label)); b.type = 'button';
+        b.addEventListener('click', function () {
+          if (!sortStore) { toast(L.t('Pick a store first.')); return; }
+          items.forEach(function (it) { if (!it.state && fn(it)) { remember(it); } });
+          saveList(l);
+        });
+        brow.appendChild(b);
+      }
+      bulkBtn('Select all without a store', function (it) { if (it.store) return false; it.store = sortStore; return true; });
+      bulkBtn('Select all', function (it) { it.store = sortStore; return true; });
+      bulkBtn('Unselect all', function (it) { if (it.store !== sortStore) return false; it.store = ''; return true; });
+      bulk.appendChild(brow); sbar.appendChild(bulk);
     }
     card.appendChild(sbar);
 
