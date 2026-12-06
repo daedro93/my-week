@@ -1237,6 +1237,12 @@
     card.appendChild(head);
     if (!open) {
       if (l.status === 'done') card.appendChild(doneButtons(l));
+      else {
+        var cr = el('div', 'btnrow');
+        var ob = el('button', 'ghost', L.t('Open')); ob.type = 'button'; ob.addEventListener('click', function () { head.click(); });
+        var db = el('button', 'ghost danger', '🗑 ' + L.t('Delete')); db.type = 'button'; db.addEventListener('click', function () { deleteList(l); });
+        cr.appendChild(ob); cr.appendChild(db); card.appendChild(cr);
+      }
       return card;
     }
 
@@ -1456,9 +1462,24 @@
     row.appendChild(again); row.appendChild(back); row.appendChild(del);
     return row;
   }
+  // "Are you sure?" in the app's own style, in case a delete button was tapped by accident.
+  function askSure(title, text, yesLabel, onYes) {
+    var s = makeSheet(title), box = s.box;
+    box.classList.add('confirm');
+    box.appendChild(el('p', 'warnline', text));
+    var row = el('div', 'btnrow');
+    var no = el('button', 'nextbtn', L.t('No, keep it')); no.type = 'button';
+    var yes = el('button', 'ghost danger', '🗑 ' + yesLabel); yes.type = 'button';
+    no.addEventListener('click', s.close);
+    yes.addEventListener('click', function () { s.close(); onYes(); });
+    row.appendChild(no); row.appendChild(yes); box.appendChild(row);
+    no.focus();
+  }
   function deleteList(l) {
-    if (!window.confirm(L.t('Delete this list?') + '\n' + l.name)) return;
-    Progress.d.lists[l.id] = { id: l.id, deleted: true, updated: now() }; Progress.save(); renderShop(); toast(L.t('Removed'));
+    var n = (l.items || []).length;
+    askSure(L.t('Delete this list?'), '“' + l.name + '” · ' + n + ' ' + L.t(n === 1 ? 'thing' : 'things') + '. ' + L.t('This cannot be undone.'), L.t('Yes, delete it'), function () {
+      Progress.d.lists[l.id] = { id: l.id, deleted: true, updated: now() }; Progress.save(); renderShop(); toast(L.t('List deleted'));
+    });
   }
   function itemRow(l, it, assigning) {
     var r = el('div', 'it3' + (it.state === 'found' ? ' done' : '') + (assigning ? ' sorting' : ''));
@@ -1615,8 +1636,9 @@
       var eb = el('button', 'ghost', L.t('Edit')); eb.type = 'button'; eb.addEventListener('click', function () { openMealEditor(m); });
       var rb = el('button', 'ghost danger', L.t('Remove')); rb.type = 'button';
       rb.addEventListener('click', function () {
-        if (!window.confirm(L.t('Remove this meal?') + '\n' + m.name)) return;
-        Meals.remove(m.id); renderFood(); toast(L.t('Removed'));
+        askSure(L.t('Remove this meal?'), '“' + m.name + '”. ' + L.t('This cannot be undone.'), L.t('Yes, remove it'), function () {
+          Meals.remove(m.id); renderFood(); toast(L.t('Removed'));
+        });
       });
       var ob = el('button', 'ghost', L.t('Open recipe')); ob.type = 'button'; ob.addEventListener('click', function () { openRecipe(m); });
       row.appendChild(ob); row.appendChild(eb); row.appendChild(rb); card.appendChild(row);
@@ -1802,6 +1824,7 @@
         if (h[1] === 'sort') sortStore = storeNames()[0] || '';
         renderShop();
         if (h[2] === 'close') { $('#shop .slhead').click(); }
+        if (h[2] === 'ask') { $('#shop .slhead').click(); setTimeout(function () { var d = document.querySelector('#shop .ghost.danger'); if (d) d.click(); }, 50); }
         if (h[2] === 'done') { l.status = 'done'; shopView = 'done'; openListId = '-'; renderShop(); }
       }, 300);
       if (h[1] === 'import') setTimeout(openImport, 300);
