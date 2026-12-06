@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@600;700&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=16">
+<link rel="stylesheet" href="styles.css?v=17">
 </head>
 <body>
 <header class="top">
@@ -60,9 +60,9 @@
 
   <section class="view" id="v-work"><div id="c-work"></div></section>
   <section class="view" id="v-food">
-    <div class="seg mealseg" id="mealSeg" role="group" aria-label="Meal" data-t-label><button type="button" data-m="breakfast" data-t>Breakfast</button><button type="button" data-m="lunch" data-t>Lunch</button><button type="button" data-m="dinner" data-t>Dinner</button></div>
-    <div id="mealList"></div>
+    <div class="seg mealseg" id="mealSeg" role="group" aria-label="Meal" data-t-label><button type="button" data-m="breakfast" data-t>Breakfast</button><button type="button" data-m="lunch" data-t>Lunch</button><button type="button" data-m="dinner" data-t>Dinner</button><button type="button" data-m="snack" data-t>Snacks</button><button type="button" data-m="complement" data-t>Complements</button></div>
     <div class="addrow2"><button class="nextbtn" id="addMeal" type="button"></button><button class="ghost" id="importMeal" type="button" data-t>🔗 Add from a web address</button></div>
+    <div id="mealList"></div>
     <h2 class="tipshead" id="tipsHead" data-t hidden>Recipes and tips</h2>
     <div id="c-food"></div>
   </section>
@@ -97,13 +97,14 @@
       </div>
     </div>
   </section>
+  <button class="fab" id="fabAdd" type="button" aria-label="Add a meal" data-t-label>+</button>
 </main>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="config.js?v=16"></script>
-<script src="i18n.js?v=16"></script>
-<script src="plan.js?v=16"></script>
-<script src="app.js?v=16"></script>
+<script src="config.js?v=17"></script>
+<script src="i18n.js?v=17"></script>
+<script src="plan.js?v=17"></script>
+<script src="app.js?v=17"></script>
 </body>
 </html>

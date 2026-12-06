@@ -8,7 +8,7 @@
  *     Extra fields on it ("at", "note", "block") become values for that piece.
  *   - {name} is filled from values: the step's, then the day's, then the top "values".
  *     Spanish uses name_es when there is one. {name|short} drops " AM" / " PM".
- *   - "meal": "breakfast" | "lunch" | "dinner" marks a meal step. {meal} in its text becomes the
+ *   - "meal": "breakfast" | "lunch" | "dinner" | "snack" | "complement" marks a meal step. {meal} in its text becomes the
  *     meal assigned to that day in the Food tab, and the step links to its recipe.
  */
 (function (root) {
@@ -56,7 +56,7 @@
         expandSteps(piece, [valuesOf(item)].concat(scopes), pieces, out, depth + 1, where + ' > ' + item.use);
       } else {
         if (!item.text) throw PlanError(where + ', step ' + (i + 1) + ' has no text.');
-        var meal = /^(breakfast|lunch|dinner)$/.test(item.meal) ? item.meal : undefined;
+        var meal = /^(breakfast|lunch|dinner|snack|complement)$/.test(item.meal) ? item.meal : undefined;
         out.push({
           meal: meal,                                   // a meal step: the app shows the assigned meal and its recipe
           block: fill(item.block, scopes, false),

@@ -101,6 +101,13 @@
     'Pick a breakfast': 'Escoger desayuno', 'Pick a lunch': 'Escoger almuerzo', 'Pick a dinner': 'Escoger cena',
     'How to make it': 'Cómo se hace', 'No recipe yet. Tap Edit recipe to add one.': 'Todavía sin receta. Toca Editar receta para agregarla.',
     'Edit recipe': 'Editar receta', 'Save': 'Guardar',
+    // snacks, complements, more than one section per meal
+    'Snacks': 'Meriendas', 'Complements': 'Acompañamientos', 'Snack': 'Merienda', 'Complement': 'Acompañamiento',
+    '+ Add a snack': '+ Agregar una merienda', '+ Add a complement': '+ Agregar un acompañamiento',
+    'Pick a snack': 'Escoger merienda', 'Pick a complement': 'Escoger acompañamiento',
+    'All 3 meals': 'Las 3 comidas', 'Add a meal': 'Agregar una comida',
+    'Pick at least one: breakfast, lunch, dinner, snack or complement.': 'Escoge al menos una: desayuno, almuerzo, cena, merienda o acompañamiento.',
+    'Nothing here yet. Tap + Add above.': 'Todavía no hay nada aquí. Toca + Agregar arriba.',
     // recipe sheet, cooking mode, import from a web address
     'Serves': 'Porciones:', 'Cooking mode': 'Modo cocina', 'Keeps the screen on while you cook.': 'Mantiene la pantalla encendida mientras cocinas.',
     'This browser cannot keep the screen on.': 'Este navegador no puede mantener la pantalla encendida.',

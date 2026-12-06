@@ -233,3 +233,14 @@ main{max-width:640px;margin:0 auto;padding:16px 16px 56px}
 .cooksteps li.done{opacity:.55}
 .cooksteps li.done label{text-decoration:line-through}
 .srclink{color:var(--accent);font-weight:600;font-size:14px}
+/* Food sections: five buttons, scroll sideways on small phones */
+.mealseg{overflow-x:auto;scrollbar-width:none}
+.mealseg::-webkit-scrollbar{display:none}
+.mealseg button{flex:1 0 auto;padding:8px 12px;white-space:nowrap}
+.addrow2{margin:0 0 14px}
+.typepick .allthree{border-style:dashed}
+/* Round + button: add a meal from any tab */
+.fab{position:fixed;right:max(18px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));z-index:10;width:58px;height:58px;border-radius:50%;border:0;background:var(--accent);color:var(--accent-ink);font-size:32px;line-height:1;font-weight:500;cursor:pointer;box-shadow:0 6px 16px rgba(0,0,0,.28)}
+.fab:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+main{padding-bottom:96px}
+.typepick .chip{flex:0 1 auto;padding:8px 12px}

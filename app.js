@@ -209,9 +209,15 @@
   };
 
   /* ---------- meals (Food tab): saved as my-week-meals.json next to your plan file ---------- */
-  // Each meal: { id, type: breakfast|lunch|dinner, name, days: [monday..], notes, ingredients: [{ name, qty, group }], updated }.
+  // Each meal: { id, types: [breakfast|lunch|dinner|snack|complement...], type (the first one, for older copies), name, days: [monday..], notes, ingredients: [{ name, qty, group }], updated }.
   // A removed meal stays as { id, deleted: true, updated } so other devices remove it too.
-  var MEAL_TYPES = ['breakfast', 'lunch', 'dinner'];
+  var MEAL_TYPES = ['breakfast', 'lunch', 'dinner', 'snack', 'complement'];
+  var TYPE_LABEL = { breakfast: 'Breakfast', lunch: 'Lunch', dinner: 'Dinner', snack: 'Snack', complement: 'Complement' };
+  // A meal can be in more than one section (for example breakfast, lunch and dinner).
+  function typesOf(m) {
+    var t = Array.isArray(m.types) && m.types.length ? m.types : [m.type];
+    return t.filter(function (x) { return MEAL_TYPES.indexOf(x) >= 0; });
+  }
   var GROUPS = ['Meat', 'Vegetables', 'Dairy & eggs', 'Bread & tortillas', 'Pantry', 'Spices & sauces', 'Other'];
   function toMap(arr) { var m = {}; (arr || []).forEach(function (x) { if (x && x.id) m[x.id] = x; }); return m; }
   function toArr(map) {
@@ -223,7 +229,7 @@
     d: readJSON('week.meals', null),
     dirty: readJSON('week.mealsDirty', false),
     list: function (type) {
-      return toArr(this.d).filter(function (m) { return !m.deleted && m.type === type; }).sort(function (a, b) {
+      return toArr(this.d).filter(function (m) { return !m.deleted && typesOf(m).indexOf(type) >= 0; }).sort(function (a, b) {
         var da = Math.min.apply(null, (a.days || []).map(function (d) { return P.ORDER.indexOf(d); }).concat([9]));
         var db = Math.min.apply(null, (b.days || []).map(function (d) { return P.ORDER.indexOf(d); }).concat([9]));
         return da - db || String(a.name).localeCompare(String(b.name));
@@ -601,7 +607,7 @@
     var ms = mealsFor(day, it.meal);
     return t.split('{meal}').join(ms.length ? ms.map(function (m) { return m.name; }).join(' / ') : L.t('no meal picked yet'));
   }
-  var PICK_LABEL = { breakfast: 'Pick a breakfast', lunch: 'Pick a lunch', dinner: 'Pick a dinner' };
+  var PICK_LABEL = { breakfast: 'Pick a breakfast', lunch: 'Pick a lunch', dinner: 'Pick a dinner', snack: 'Pick a snack', complement: 'Pick a complement' };
   function mealLinks(type, day, small) {
     var row = el('div', 'meallinks' + (small ? ' small' : ''));
     mealsFor(day, type).forEach(function (m) {
@@ -665,7 +671,7 @@
     box.querySelector('.sheethead .ghost').onclick = s.close;
     box.parentNode.onclick = function (e) { if (e.target === box.parentNode) s.close(); };
 
-    var meta = L.t(m.type.charAt(0).toUpperCase() + m.type.slice(1)) + ' · ' + daysLabel(m.days);
+    var meta = typesOf(m).map(function (t) { return L.t(TYPE_LABEL[t]); }).join(', ') + ' · ' + daysLabel(m.days);
     var facts = recipeFacts(m);
     box.appendChild(el('span', 'mealdays', meta + (facts ? ' · ' + facts : '')));
 
@@ -784,7 +790,7 @@
           var r = j.recipe;
           s.close();
           openMealEditor(null, null, {
-            type: mealType, name: r.name || '', notes: r.description || '', steps: r.steps || [],
+            types: [mealType], name: r.name || '', notes: r.description || '', steps: r.steps || [],
             ingredients: (r.ingredients || []).map(splitIngredient), source: r.source || url,
             servings: r.servings || '', minutes: r.totalMinutes || 0
           });
@@ -956,7 +962,7 @@
 
   /* ---------- Food tab: breakfast, lunch, dinner ---------- */
   var mealType = MEAL_TYPES.indexOf(readJSON('week.mealType', 'breakfast')) >= 0 ? readJSON('week.mealType', 'breakfast') : 'breakfast';
-  var ADD_LABEL = { breakfast: '+ Add a breakfast', lunch: '+ Add a lunch', dinner: '+ Add a dinner' };
+  var ADD_LABEL = { breakfast: '+ Add a breakfast', lunch: '+ Add a lunch', dinner: '+ Add a dinner', snack: '+ Add a snack', complement: '+ Add a complement' };
   function daysLabel(days) {
     var d = (days || []).slice().sort(function (a, b) { return P.ORDER.indexOf(a) - P.ORDER.indexOf(b); });
     if (!d.length) return L.t('Any day');
@@ -968,7 +974,7 @@
     $('#addMeal').textContent = L.t(ADD_LABEL[mealType]);
     var host = $('#mealList'); host.innerHTML = '';
     var list = Meals.list(mealType);
-    if (!list.length) host.appendChild(el('p', 'muted', L.t('No meals here yet. Add one below.')));
+    if (!list.length) host.appendChild(el('p', 'muted', L.t('Nothing here yet. Tap + Add above.')));
     list.forEach(function (m) {
       var card = el('div', 'card meal');
       var h = el('div', 'mealhead');
@@ -1005,7 +1011,8 @@
   // Add or edit one meal, in a sheet over the page.
   function openMealEditor(meal, after, preset) {
     var isNew = !meal;
-    var m = JSON.parse(JSON.stringify(meal || Object.assign({ id: 'm-' + now().toString(36) + Math.random().toString(36).slice(2, 6), type: mealType, name: '', days: [], notes: '', ingredients: [] }, preset || {})));
+    var m = JSON.parse(JSON.stringify(meal || Object.assign({ id: 'm-' + now().toString(36) + Math.random().toString(36).slice(2, 6), types: [mealType], name: '', days: [], notes: '', ingredients: [] }, preset || {})));
+    m.types = typesOf(m); if (!m.types.length) m.types = [mealType];
     if (!m.ingredients.length) m.ingredients.push({ name: '', qty: '', group: 'Other' });
     var sheet = el('div', 'sheet'), box = el('form', 'sheetbox mealform');
     sheet.setAttribute('role', 'dialog'); sheet.setAttribute('aria-modal', 'true');
@@ -1022,9 +1029,24 @@
     function field(label, input) { var w = el('label', 'field'); w.appendChild(el('span', 'flabel', L.t(label))); w.appendChild(input); box.appendChild(w); return input; }
     var name = el('input'); name.type = 'text'; name.value = m.name; name.required = true; name.maxLength = 80; name.autocomplete = 'off';
     field('Name', name);
-    var type = el('select');
-    MEAL_TYPES.forEach(function (t) { var o = el('option', null, L.t(t.charAt(0).toUpperCase() + t.slice(1))); o.value = t; if (t === m.type) o.selected = true; type.appendChild(o); });
-    field('Meal', type);
+    // Which sections it belongs to: one or more. "All 3 meals" ticks breakfast, lunch and dinner.
+    box.appendChild(el('span', 'flabel', L.t('Meal')));
+    var typeRow = el('div', 'daypick typepick');
+    function typeChip(label, fn) { var b = el('button', 'chip', L.t(label)); b.type = 'button'; b.addEventListener('click', fn); typeRow.appendChild(b); return b; }
+    var THREE = ['breakfast', 'lunch', 'dinner'];
+    function pickedTypes() { return Array.prototype.filter.call(typeRow.querySelectorAll('[data-type]'), function (b) { return b.getAttribute('aria-pressed') === 'true'; }).map(function (b) { return b.dataset.type; }); }
+    function syncAll() { var p = pickedTypes(); allBtn.setAttribute('aria-pressed', THREE.every(function (t) { return p.indexOf(t) >= 0; }) ? 'true' : 'false'); }
+    MEAL_TYPES.forEach(function (t) {
+      var b = typeChip(TYPE_LABEL[t], function () { b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') === 'true' ? 'false' : 'true'); syncAll(); });
+      b.dataset.type = t; b.setAttribute('aria-pressed', m.types.indexOf(t) >= 0 ? 'true' : 'false');
+    });
+    var allBtn = typeChip('All 3 meals', function () {
+      var on = allBtn.getAttribute('aria-pressed') !== 'true';
+      typeRow.querySelectorAll('[data-type]').forEach(function (b) { if (THREE.indexOf(b.dataset.type) >= 0) b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+      syncAll();
+    });
+    allBtn.classList.add('allthree'); syncAll();
+    box.appendChild(typeRow);
 
     box.appendChild(el('span', 'flabel', L.t('Days')));
     var dayRow = el('div', 'daypick');
@@ -1070,15 +1092,17 @@
       e.preventDefault();
       var nm = name.value.trim();
       if (!nm) { name.focus(); toast(L.t('Give the meal a name.')); return; }
-      m.name = nm; m.type = type.value; m.notes = notes.value.trim();
+      var types = pickedTypes();
+      if (!types.length) { toast(L.t('Pick at least one: breakfast, lunch, dinner, snack or complement.')); return; }
+      m.name = nm; m.types = types; m.type = types[0]; m.notes = notes.value.trim();
       m.steps = stepsBox.value.split(/\n+/).map(function (x) { return x.trim(); }).filter(Boolean);
       m.days = Array.prototype.filter.call(dayRow.children, function (b) { return b.getAttribute('aria-pressed') === 'true'; }).map(function (b) { return b.dataset.d; });
       m.ingredients = Array.prototype.map.call(ingBox.children, function (r) {
         return { name: r.querySelector('.iname').value.trim(), qty: r.querySelector('.iqty').value.trim(), group: r.querySelector('.igroup').value };
       }).filter(function (i) { return i.name; });
       Meals.put(m);
-      mealType = m.type; writeJSON('week.mealType', mealType);
-      close(); renderFood(); if (after) after(); toast(L.t('Saved ✓'));
+      if (types.indexOf(mealType) < 0) { mealType = types[0]; writeJSON('week.mealType', mealType); }
+      close(); renderFood(); renderDay(); if (after) after(); toast(L.t('Saved ✓'));
     });
     if (isNew) name.focus();
   }
@@ -1116,6 +1140,7 @@
     });
     $('#addMeal').addEventListener('click', function () { openMealEditor(null); });
     $('#importMeal').addEventListener('click', openImport);
+    $('#fabAdd').addEventListener('click', function () { openMealEditor(null); });
     $('#pickPlan').addEventListener('click', function () { openPicker(function () { renderAll(); renderSettings(); }); });
     $('#planFile').addEventListener('change', function () { readPicked($('#planFile'), function () { renderAll(); renderSettings(); }); });
     $('#downloadPlan').addEventListener('click', function () {
@@ -1151,6 +1176,7 @@
       if (h[1] === 'recipe') setTimeout(function () { var m = mealsFor('monday', 'dinner')[0]; if (m) openRecipe(m);
         if (h[2] === 'ticks') document.querySelectorAll('.cooksteps input').forEach(function (c, i) { if (i < 2) c.click(); });
       }, 300);
+      if (h[1] === 'new') setTimeout(function () { $('#fabAdd').click(); }, 300);
       if (h[1] === 'import') setTimeout(openImport, 300);
       if (h[1] === 'assign') setTimeout(function () { openAssign('monday', 'dinner'); }, 300);
     }
