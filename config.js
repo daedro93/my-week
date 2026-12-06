@@ -9,5 +9,5 @@ window.WEEK_CONFIG = {
 
   // Your Cloudflare recipe fetcher (cloudflare/recipe-fetcher.js), for "Add from a web address".
   // Looks like https://my-week-recipes.YOURNAME.workers.dev
-  RECIPE_FETCHER: ''
+  RECIPE_FETCHER: 'https://my-week-recipes.daedro93.workers.dev'
 };

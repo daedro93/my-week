@@ -43,7 +43,7 @@ On the laptop: open the same link and sign in. The plan comes from OneDrive by i
 
 ---
 
-## ☐ Step 4: Recipe reader for "Add from a web address" (Cloudflare, free)
+## ☑ Step 4: Recipe reader for "Add from a web address" (Cloudflare, free)
 
 Recipe sites don't let other pages read them directly, so a tiny free helper reads the page and
 sends back only the recipe. Free plan: 100,000 requests a day, no card.
