@@ -141,6 +141,7 @@
     'Goes on': 'Va en', 'A new list will be started for it.': 'Se empezará una lista nueva para esto.', 'Toilet paper': 'Papel higiénico',
     'What do you need?': '¿Qué necesitas?', 'e.g. 2 packs': 'p. ej. 2 paquetes', 'How much (optional)': 'Cuánto (opcional)',
     'Store (optional)': 'Tienda (opcional)', 'Add to the list': 'Agregar a la lista', 'Added': 'Agregado',
+    'Delete': 'Borrar',
     'Which meals use it': 'Qué comidas lo usan', 'Back to list': 'Volver a la lista', 'Moved to Not found': 'Movido a No encontrado', 'to': 'a',
     'All 3 meals': 'Las 3 comidas', 'Add a meal': 'Agregar una comida',
     'Pick at least one: breakfast, lunch, dinner, snack or complement.': 'Escoge al menos una: desayuno, almuerzo, cena, merienda o acompañamiento.',

@@ -1207,7 +1207,8 @@
       var eb = el('button', 'ghost', '+ ' + L.t('Empty list')); eb.type = 'button'; eb.addEventListener('click', emptyList);
       row.appendChild(nb); row.appendChild(eb); host.appendChild(row);
       if (!act.length) host.appendChild(el('p', 'muted', L.t('No lists yet. Make one from the meals of the week, or start an empty one.')));
-      if (act.length && !act.some(function (l) { return l.id === openListId; })) openListId = act[0].id;
+      // Open the newest list unless you closed it yourself ('-').
+      if (act.length && openListId !== '-' && !act.some(function (l) { return l.id === openListId; })) openListId = act[0].id;
       act.forEach(function (l) { host.appendChild(listCard(l, l.id === openListId)); });
     } else {
       if (!done.length) host.appendChild(el('p', 'muted', L.t('Finished lists show up here, so you can use them again.')));
@@ -1232,7 +1233,7 @@
     if (spent) meta += ' · ' + fmtMoney(spent);
     if (l.status === 'done') meta = L.t('Finished') + ' ' + shortDate(l.updated) + ' · ' + meta;
     head.appendChild(el('span', 'muted small', meta));
-    head.addEventListener('click', function () { openListId = open ? '' : l.id; writeJSON('week.openList', openListId); listTab = 'buy'; storeFilter = ''; sortStore = null; renderShop(); });
+    head.addEventListener('click', function () { openListId = open ? '-' : l.id; writeJSON('week.openList', openListId); listTab = 'buy'; storeFilter = ''; sortStore = null; renderShop(); });
     card.appendChild(head);
     if (!open) {
       if (l.status === 'done') card.appendChild(doneButtons(l));
@@ -1379,15 +1380,12 @@
         l.status = 'done'; openListId = ''; writeJSON('week.openList', ''); saveList(l); toast(L.t('Moved to Done ✓'));
       });
       foot.appendChild(fin);
+      var del = el('button', 'ghost danger', L.t('Delete list')); del.type = 'button';
+      del.addEventListener('click', function () { deleteList(l); });
+      foot.appendChild(del);
     } else {
       foot.appendChild(doneButtons(l));
     }
-    var del = el('button', 'ghost danger', L.t('Delete list')); del.type = 'button';
-    del.addEventListener('click', function () {
-      if (!window.confirm(L.t('Delete this list?') + '\n' + l.name)) return;
-      Progress.d.lists[l.id] = { id: l.id, deleted: true, updated: now() }; Progress.save(); renderShop(); toast(L.t('Removed'));
-    });
-    foot.appendChild(del);
     card.appendChild(foot);
     return card;
   }
@@ -1453,8 +1451,14 @@
     again.addEventListener('click', function () { useAgain(l); });
     var back = el('button', 'ghost', L.t('Back to current lists')); back.type = 'button';
     back.addEventListener('click', function () { l.status = 'active'; openListId = l.id; shopView = 'current'; writeJSON('week.shopView', shopView); saveList(l); });
-    row.appendChild(again); row.appendChild(back);
+    var del = el('button', 'ghost danger', '🗑 ' + L.t('Delete')); del.type = 'button';
+    del.addEventListener('click', function () { deleteList(l); });
+    row.appendChild(again); row.appendChild(back); row.appendChild(del);
     return row;
+  }
+  function deleteList(l) {
+    if (!window.confirm(L.t('Delete this list?') + '\n' + l.name)) return;
+    Progress.d.lists[l.id] = { id: l.id, deleted: true, updated: now() }; Progress.save(); renderShop(); toast(L.t('Removed'));
   }
   function itemRow(l, it, assigning) {
     var r = el('div', 'it3' + (it.state === 'found' ? ' done' : '') + (assigning ? ' sorting' : ''));
@@ -1797,6 +1801,8 @@
         l.items[0].state = 'found'; openListId = 'demo'; Progress.d.lists = { demo: l };
         if (h[1] === 'sort') sortStore = storeNames()[0] || '';
         renderShop();
+        if (h[2] === 'close') { $('#shop .slhead').click(); }
+        if (h[2] === 'done') { l.status = 'done'; shopView = 'done'; openListId = '-'; renderShop(); }
       }, 300);
       if (h[1] === 'import') setTimeout(openImport, 300);
       if (h[1] === 'assign') setTimeout(function () { openAssign('monday', 'dinner'); }, 300);
