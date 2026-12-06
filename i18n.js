@@ -148,6 +148,8 @@
     '2. Items (optional), one per line': '2. Cosas (opcional), una por línea', 'Soap': 'Jabón',
     'You can add items later with the + button or the box at the top of the list.': 'Puedes agregar cosas después con el botón + o con la caja arriba de la lista.',
     'Create list': 'Crear lista', 'Give the list a name.': 'Ponle nombre a la lista.', 'List created ✓': 'Lista creada ✓',
+    'Total you paid (optional)': 'Total que pagaste (opcional)', 'The prices you wrote add up to': 'Los precios que escribiste suman',
+    'Save and finish': 'Guardar y terminar', 'Total': 'Total',
     'Which meals use it': 'Qué comidas lo usan', 'Back to list': 'Volver a la lista', 'Moved to Not found': 'Movido a No encontrado', 'to': 'a',
     'All 3 meals': 'Las 3 comidas', 'Add a meal': 'Agregar una comida',
     'Pick at least one: breakfast, lunch, dinner, snack or complement.': 'Escoge al menos una: desayuno, almuerzo, cena, merienda o acompañamiento.',

@@ -1248,7 +1248,8 @@
     var head = el('button', 'slhead'); head.type = 'button'; head.setAttribute('aria-expanded', open ? 'true' : 'false');
     head.appendChild(el('h2', null, l.name));
     var meta = (l.days && l.days.length ? daysLabel(l.days) + ' · ' : '') + nFound + ' ' + L.t('of') + ' ' + items.length + ' ' + L.t('found');
-    if (spent) meta += ' · ' + fmtMoney(spent);
+    if (l.total) meta += ' · ' + L.t('Total') + ' ' + fmtMoney(money(l.total));
+    else if (spent) meta += ' · ' + fmtMoney(spent);
     if (l.status === 'done') meta = L.t('Finished') + ' ' + shortDate(l.updated) + ' · ' + meta;
     head.appendChild(el('span', 'muted small', meta));
     head.addEventListener('click', function () { openListId = open ? '-' : l.id; writeJSON('week.openList', openListId); listTab = 'buy'; storeFilter = ''; sortStore = null; renderShop(); });
@@ -1400,9 +1401,7 @@
     var foot = el('div', 'btnrow');
     if (l.status === 'active') {
       var fin = el('button', 'nextbtn', L.t('Finish this list')); fin.type = 'button';
-      fin.addEventListener('click', function () {
-        l.status = 'done'; openListId = ''; writeJSON('week.openList', ''); saveList(l); toast(L.t('Moved to Done ✓'));
-      });
+      fin.addEventListener('click', function () { finishList(l, spent); });
       foot.appendChild(fin);
       var del = el('button', 'ghost danger', L.t('Delete list')); del.type = 'button';
       del.addEventListener('click', function () { deleteList(l); });
@@ -1492,6 +1491,28 @@
     yes.addEventListener('click', function () { s.close(); onYes(); });
     row.appendChild(no); row.appendChild(yes); box.appendChild(row);
     no.focus();
+  }
+  // Finishing a list: you can write what the whole trip cost (or Skip).
+  function finishList(l, spent) {
+    var s = makeSheet(L.t('Finish this list')), box = s.box;
+    var f = el('form', 'mealform'); box.appendChild(f);
+    var w = el('label', 'field'); w.appendChild(el('span', 'flabel', L.t('Total you paid (optional)')));
+    var t = el('input'); t.type = 'text'; t.inputMode = 'decimal'; t.className = 'urlin'; t.maxLength = 12; t.autocomplete = 'off';
+    t.placeholder = 'L 0.00'; if (l.total) t.value = l.total;
+    w.appendChild(t); f.appendChild(w);
+    if (spent) f.appendChild(el('p', 'muted small', L.t('The prices you wrote add up to') + ' ' + fmtMoney(spent) + '.'));
+    var row = el('div', 'btnrow');
+    var ok = el('button', 'nextbtn', L.t('Save and finish')); ok.type = 'submit';
+    var skip = el('button', 'ghost', L.t('Skip')); skip.type = 'button';
+    row.appendChild(ok); row.appendChild(skip); f.appendChild(row);
+    function done(total) {
+      if (total) l.total = total; else delete l.total;
+      l.status = 'done'; openListId = ''; writeJSON('week.openList', '');
+      s.close(); saveList(l); toast(L.t('Moved to Done ✓'));
+    }
+    f.addEventListener('submit', function (e) { e.preventDefault(); done(t.value.trim().replace(/[^0-9.,]/g, '').replace(',', '.')); });
+    skip.addEventListener('click', function () { done(''); });
+    t.focus();
   }
   function deleteList(l) {
     var n = (l.items || []).length;
@@ -1843,6 +1864,7 @@
         if (h[1] === 'sort') sortStore = storeNames()[0] || '';
         renderShop();
         if (h[2] === 'close') { $('#shop .slhead').click(); }
+        if (h[2] === 'finish') { var fb = Array.prototype.filter.call(document.querySelectorAll('#shop .nextbtn'), function (b) { return /Finish/.test(b.textContent); })[0]; if (fb) fb.click(); }
         if (h[2] === 'ask') { $('#shop .slhead').click(); setTimeout(function () { var d = document.querySelector('#shop .ghost.danger'); if (d) d.click(); }, 50); }
         if (h[2] === 'done') { l.status = 'done'; shopView = 'done'; openListId = '-'; renderShop(); }
       }, 300);
