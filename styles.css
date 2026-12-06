@@ -244,3 +244,39 @@ main{max-width:640px;margin:0 auto;padding:16px 16px 56px}
 .fab:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 main{padding-bottom:96px}
 .typepick .chip{flex:0 1 auto;padding:8px 12px}
+/* Shopping lists */
+.shopseg{display:flex;width:100%}
+.shopseg button{flex:1}
+.slist{padding:0;overflow:hidden}
+.slist > *:not(.slhead){margin-left:16px;margin-right:16px}
+.slist > :last-child{margin-bottom:14px}
+.slhead{display:grid;gap:2px;width:100%;text-align:left;border:0;background:transparent;padding:14px 16px;cursor:pointer;min-height:56px}
+.slhead h2{font-size:18px}
+.slhead::after{content:"›";position:absolute;right:16px}
+.slist.open .slhead{border-bottom:1px solid var(--line);margin-bottom:12px}
+.slhead:focus-visible{outline:3px solid var(--accent);outline-offset:-3px}
+.listtabs{display:flex;width:auto}
+.listtabs button{flex:1;padding:8px 6px;font-size:13px}
+.storerow{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.storechip[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.sortbtn{margin-bottom:8px}
+.storehead{font-family:var(--disp);font-weight:700;font-size:15px;margin:14px 0 2px;color:var(--accent)}
+.it3{display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.it3 input{width:26px;height:26px;flex:0 0 auto;accent-color:var(--accent)}
+.it3 label{flex:1;min-width:0;cursor:pointer}
+.it3.sorting .frow{flex:1}
+.itext{display:grid}
+.itext .qty,.havelist .qty{color:var(--mute);font-size:13px}
+.it3.done .iname{text-decoration:line-through;color:var(--mute)}
+.ghost.small,.mealchip.small{min-height:34px;padding:4px 10px;font-size:13px;flex:0 0 auto}
+.frow .tick{width:22px;height:22px;flex:0 0 auto;border:2px solid var(--line);border-radius:6px}
+.frow[aria-pressed="true"] .tick{background:var(--accent);border-color:var(--accent);box-shadow:inset 0 0 0 3px var(--card)}
+.frow .grow{display:grid;flex:1}
+.havelist{display:grid;gap:6px}
+.havelist .sub{margin-top:8px}
+.stickyrow{position:sticky;bottom:-24px;background:var(--bg);padding:10px 0 4px;margin:0}
+.addline{display:flex;gap:8px;margin-top:14px}
+.addline .urlin{flex:1;min-height:44px}
+.slist{position:relative}
+.slhead::after{top:18px;font-size:22px;color:var(--mute)}
+.slist.open .slhead::after{transform:rotate(90deg)}
