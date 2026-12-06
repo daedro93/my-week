@@ -55,6 +55,26 @@
     'Saving…': 'Guardando…', 'Plan loaded ✓': 'Plan cargado ✓',
     'Nothing here yet. Add it to your plan file.': 'Todavía no hay nada aquí. Agrégalo a tu archivo de plan.',
 
+    // OneDrive file picker
+    'Choose from OneDrive': 'Escoger de OneDrive', 'Load from this device': 'Cargar desde este aparato',
+    'Pick your plan file (my-week-plan.json) from your OneDrive. Every device you sign in on uses that same file, and when you edit it, the app picks up the change.':
+      'Escoge tu archivo de plan (my-week-plan.json) de tu OneDrive. Todos los aparatos donde entres usan ese mismo archivo, y cuando lo editas, la app toma el cambio.',
+    'Choose your plan file': 'Escoge tu archivo de plan', 'Close': 'Cerrar', 'Loading…': 'Cargando…',
+    'Only folders and .json files are shown. The app only reads the file, it never changes it.':
+      'Solo se muestran carpetas y archivos .json. La app solo lee el archivo, nunca lo cambia.',
+    'Nothing to pick in this folder.': 'No hay nada que escoger en esta carpeta.',
+    'Could not open this folder. Check your internet and try again.': 'No se pudo abrir esta carpeta. Revisa tu internet e inténtalo de nuevo.',
+    'Could not open that file.': 'No se pudo abrir ese archivo.',
+    'Choose a different plan file': 'Escoger otro archivo de plan', 'Plan file': 'Archivo de plan', 'updated': 'actualizado',
+    'this device (demo)': 'este aparato (demo)',
+    'That plan file is no longer in OneDrive (moved or deleted). The app keeps using the last copy. Choose the file again.':
+      'Ese archivo de plan ya no está en OneDrive (se movió o se borró). La app sigue usando la última copia. Escoge el archivo otra vez.',
+    'Your plan file has a mistake, so the app keeps using the last good copy.': 'Tu archivo de plan tiene un error, así que la app sigue usando la última copia buena.',
+    'To change your plan: edit the plan file in your OneDrive. The app picks up the change on every device next time it opens (or tap Sync now).':
+      'Para cambiar tu plan: edita el archivo de plan en tu OneDrive. La app toma el cambio en todos tus aparatos la próxima vez que abra (o toca Sincronizar ahora).',
+    'Please sign in again. The app now also asks to read the plan file you pick.':
+      'Inicia sesión otra vez. Ahora la app también pide leer el archivo de plan que escojas.',
+
     // settings and sync
     'Your plan': 'Tu plan', 'Load a plan file': 'Cargar un archivo de plan', 'Download my plan': 'Descargar mi plan',
     'To change your plan: download it, edit it, then load it again. Every device gets the new plan.':

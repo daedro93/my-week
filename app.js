@@ -18,8 +18,9 @@
   var DEMO = IS_LOCAL && new URLSearchParams(location.search).has('demo');
   var AUTH_BASE = 'https://login.microsoftonline.com/consumers/oauth2/v2.0';
   var GRAPH = 'https://graph.microsoft.com/v1.0';
-  // Only one private app folder in your OneDrive. It cannot see your other files.
-  var SCOPES = 'openid profile offline_access Files.ReadWrite.AppFolder';
+  // Read your files (to open the plan file you pick, wherever it is) and write only to the
+  // app's own folder (Apps > My Week, for progress). It never changes or deletes your files.
+  var SCOPES = 'openid profile offline_access Files.Read Files.ReadWrite.AppFolder';
   var REDIRECT_URI = location.origin + location.pathname.replace(/index\.html$/, '');
   var PLAN_PATH = '/me/drive/special/approot:/plan.json';
   var PROGRESS_PATH = '/me/drive/special/approot:/progress.json';
@@ -149,7 +150,30 @@
       if (!this.raw) return false;
       try { this.data = P.expand(this.raw); return true; } catch (e) { console.warn('plan', e); this.data = null; return false; }
     },
-    // A new plan file from you: check it, keep it, and (unless demo) put it in OneDrive.
+    missing: false,
+    // Where the plan comes from: a file you picked in OneDrive (src.id), or the app folder.
+    path: function () { var src = Progress.d.src; return src && src.id ? '/me/drive/items/' + enc(src.id) : PLAN_PATH; },
+    keep: function (raw, meta) {
+      this.raw = raw; this.etag = (meta && meta.eTag) || ''; this.missing = false;
+      writeJSON('week.plan', raw); writeJSON('week.planTag', this.etag);
+      writeJSON('week.planAt', (meta && Date.parse(meta.lastModifiedDateTime)) || now());
+      this.load();
+    },
+    // A plan file you picked in OneDrive: read it, check it, and remember it on every device.
+    useItem: function (item) {
+      var self = this;
+      return readFile('/me/drive/items/' + enc(item.id)).then(function (f) {
+        if (!f) throw new Error(L.t('Could not open that file.'));
+        try { P.expand(f.data); } catch (e) { throw new Error(L.t(e.message)); }
+        Progress.d.src = { id: item.id, name: item.name, where: drivePath(item), updated: now() };
+        self.keep(f.data, f.meta);
+        Progress.save();
+      }, function (e) {
+        if (e && e.needLogin) throw e;
+        throw new Error(L.t('That file is not a plan file (it is not JSON).'));
+      });
+    },
+    // A new plan file from this device: check it, keep it, and (unless demo) put it in the app folder.
     useFile: function (text) {
       var raw;
       try { raw = JSON.parse(text); } catch (e) { return Promise.reject(new Error(L.t('That file is not a plan file (it is not JSON).'))); }
@@ -157,24 +181,22 @@
       var self = this;
       var up = DEMO ? Promise.resolve(null) : writeFile(PLAN_PATH, raw);
       return up.then(function (meta) {
-        self.raw = raw; self.etag = (meta && meta.eTag) || '';
-        writeJSON('week.plan', raw); writeJSON('week.planTag', self.etag); writeJSON('week.planAt', now());
-        self.load();
+        self.keep(raw, meta);
+        if (!DEMO) { Progress.d.src = { id: null, updated: now() }; Progress.save(); }
       });
     },
     // Get the plan from OneDrive if it changed there. Resolves true if it changed.
     pull: function () {
-      var self = this;
-      return graph(PLAN_PATH).then(function (meta) {
+      var self = this, path = this.path(), picked = path !== PLAN_PATH;
+      return graph(path).then(function (meta) {
+        self.missing = picked && !meta;               // the file you picked was moved or deleted
         if (!meta) return false;
         if (meta.eTag && meta.eTag === self.etag && self.data) return false;
-        return readFile(PLAN_PATH).then(function (f) {
+        return readFile(path).then(function (f) {
           if (!f) return false;
-          P.expand(f.data); // throws if the file in OneDrive is broken: keep the old one
-          self.raw = f.data; self.etag = f.meta.eTag || '';
-          writeJSON('week.plan', self.raw); writeJSON('week.planTag', self.etag);
-          writeJSON('week.planAt', Date.parse(f.meta.lastModifiedDateTime) || now());
-          self.load();
+          try { P.expand(f.data); } catch (e) { self.broken = e.message; return false; } // broken file: keep the old plan
+          self.broken = '';
+          self.keep(f.data, f.meta);
           return true;
         });
       });
@@ -184,7 +206,7 @@
   /* ---------- progress + sync ---------- */
   // pos: your place in each day, by date. shop: shopping checks. Each entry carries "updated" so
   // the newest wins when two devices meet.
-  function blank() { return { pos: {}, shop: {} }; }
+  function blank() { return { pos: {}, shop: {}, src: null }; }
   var Progress = {
     d: Object.assign(blank(), readJSON('week.progress', {})),
     save: function () { writeJSON('week.progress', this.d); Sync.schedule(); }
@@ -213,19 +235,25 @@
       if (DEMO || this.busy || !Auth.tokens || !navigator.onLine) return Promise.resolve(false);
       this.busy = true; showSync();
       var before = JSON.stringify(Progress.d), planChanged = false;
-      return Plan.pull().then(function (c) { planChanged = c; return readFile(PROGRESS_PATH); }).then(function (f) {
+      // Progress first (it also says which plan file to use), then the plan.
+      return readFile(PROGRESS_PATH).then(function (f) {
         if (f && f.data) {
-          Progress.d = prune({ pos: mergeMap(Progress.d.pos, f.data.pos), shop: mergeMap(Progress.d.shop, f.data.shop) });
+          var a = Progress.d.src, b = f.data.src;
+          Progress.d = prune({
+            pos: mergeMap(Progress.d.pos, f.data.pos), shop: mergeMap(Progress.d.shop, f.data.shop),
+            src: b && (!a || (b.updated || 0) > (a.updated || 0)) ? b : a
+          });
           writeJSON('week.progress', Progress.d);
         }
         if (self.dirty || !f || JSON.stringify(Progress.d) !== JSON.stringify(f.data)) {
           self.dirty = false;
           return writeFile(PROGRESS_PATH, Progress.d);
         }
-      }).then(function () {
-        self.last = now(); writeJSON('week.lastSync', self.last); self.failed = false;
+      }).then(function () { return Plan.pull(); }).then(function (c) {
+        planChanged = c;
+        self.last = now(); writeJSON('week.lastSync', self.last); self.failed = false; self.needLogin = false;
       }).catch(function (e) {
-        console.warn('sync', e); self.dirty = true; self.failed = true;
+        console.warn('sync', e); self.dirty = true; self.failed = true; self.needLogin = !!(e && e.needLogin);
       }).then(function () {
         self.busy = false; showSync();
         if (self.dirty && !self.timer) self.timer = setTimeout(function () { self.timer = null; self.run(); }, 60000);
@@ -243,6 +271,83 @@
     d.title = state === 'ok' ? L.t('Synced') : state === 'busy' ? L.t('Syncing…') : L.t('Not synced yet');
     var si = $('#syncInfo');
     if (si) si.textContent = L.t('Last sync') + ': ' + when(Sync.last) + (Sync.failed ? ' · ' + L.t('Not synced yet') : '');
+  }
+
+  /* ---------- OneDrive file picker: folders and .json files, read only ---------- */
+  // "/drive/root:/My Week" -> "OneDrive › My Week"
+  function drivePath(item) {
+    var p = ((item.parentReference || {}).path || '').replace(/^\/drive\/root:?/, '');
+    var parts = p.split('/').filter(Boolean).map(function (x) { try { return decodeURIComponent(x); } catch (e) { return x; } });
+    return ['OneDrive'].concat(parts).join(' › ');
+  }
+  function listFolder(id) {
+    var url = (id ? '/me/drive/items/' + enc(id) : '/me/drive/root') + '/children?$top=200&$select=id,name,folder,file,parentReference';
+    var out = [];
+    function page(u) {
+      return graph(u).then(function (j) {
+        if (!j) return out;
+        out = out.concat(j.value || []);
+        return j['@odata.nextLink'] ? page(j['@odata.nextLink']) : out;
+      });
+    }
+    return page(url);
+  }
+  function openPicker(onPicked) {
+    var sheet = el('div', 'sheet'), box = el('div', 'sheetbox');
+    sheet.setAttribute('role', 'dialog'); sheet.setAttribute('aria-modal', 'true');
+    sheet.appendChild(box); document.body.appendChild(sheet);
+    var trail = [{ id: null, name: 'OneDrive' }];
+    function close() { sheet.remove(); document.removeEventListener('keydown', onKey); }
+    function onKey(e) { if (e.key === 'Escape') close(); }
+    document.addEventListener('keydown', onKey);
+    sheet.addEventListener('click', function (e) { if (e.target === sheet) close(); });
+
+    function draw() {
+      box.innerHTML = '';
+      var head = el('div', 'sheethead');
+      head.appendChild(el('h2', null, L.t('Choose your plan file')));
+      var x = el('button', 'ghost', L.t('Close')); x.type = 'button'; x.addEventListener('click', close); head.appendChild(x);
+      box.appendChild(head);
+      var crumbs = el('div', 'crumbs');
+      trail.forEach(function (t, i) {
+        if (i) crumbs.appendChild(el('span', 'sep', '›'));
+        var c = el('button', 'crumb', t.name); c.type = 'button';
+        c.addEventListener('click', function () { trail = trail.slice(0, i + 1); draw(); });
+        crumbs.appendChild(c);
+      });
+      box.appendChild(crumbs);
+      var list = el('div', 'flist'); list.appendChild(el('p', 'muted', L.t('Loading…'))); box.appendChild(list);
+      box.appendChild(el('p', 'muted small', L.t('Only folders and .json files are shown. The app only reads the file, it never changes it.')));
+      var here = trail[trail.length - 1];
+      listFolder(here.id).then(function (items) {
+        list.innerHTML = '';
+        var folders = items.filter(function (i) { return i.folder; });
+        var files = items.filter(function (i) { return i.file && /\.json$/i.test(i.name); });
+        var byName = function (a, b) { return a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }); };
+        folders.sort(byName); files.sort(byName);
+        if (!folders.length && !files.length) list.appendChild(el('p', 'muted', L.t('Nothing to pick in this folder.')));
+        folders.forEach(function (f) {
+          var b = el('button', 'frow folder'); b.type = 'button';
+          b.appendChild(el('span', 'ficon', '📁')); b.appendChild(el('span', 'fname', f.name));
+          b.addEventListener('click', function () { trail.push({ id: f.id, name: f.name }); draw(); });
+          list.appendChild(b);
+        });
+        files.forEach(function (f) {
+          var b = el('button', 'frow file'); b.type = 'button';
+          b.appendChild(el('span', 'ficon', '📄')); b.appendChild(el('span', 'fname', f.name));
+          b.addEventListener('click', function () {
+            toast(L.t('Loading…'));
+            Plan.useItem(f).then(function () { close(); toast(L.t('Plan loaded ✓')); onPicked(); })
+              .catch(function (e) { if (e.needLogin) { close(); return screenSignIn(); } toast(e.message); });
+          });
+          list.appendChild(b);
+        });
+      }).catch(function (e) {
+        if (e && e.needLogin) { close(); return screenSignIn(L.t('Your sign-in expired. Tap below to sign in again.')); }
+        list.innerHTML = ''; list.appendChild(el('p', 'warnline', L.t('Could not open this folder. Check your internet and try again.')));
+      });
+    }
+    draw();
   }
 
   /* ---------- gate screens (shown before the app opens) ---------- */
@@ -288,9 +393,10 @@
   }
   function screenNeedPlan(note) {
     gate(function (box) {
-      gateHead(box, 'Load your plan', 'Pick your plan file (my-week-plan.json). It is saved in your OneDrive under Apps › My Week, so every device you sign in on gets it.');
+      gateHead(box, 'Load your plan', 'Pick your plan file (my-week-plan.json) from your OneDrive. Every device you sign in on uses that same file, and when you edit it, the app picks up the change.');
       if (note) box.appendChild(el('p', 'warnline', note));
-      var lab = el('label', 'nextbtn filebtn'); lab.appendChild(el('span', null, L.t('Choose plan file')));
+      if (!DEMO) bigButton(box, 'Choose from OneDrive', function () { openPicker(function () { openApp(); }); });
+      var lab = el('label', (DEMO ? 'nextbtn' : 'ghost wide') + ' filebtn'); lab.appendChild(el('span', null, L.t('Load from this device')));
       var inp = el('input'); inp.type = 'file'; inp.accept = '.json,application/json'; lab.appendChild(inp); box.appendChild(lab);
       inp.addEventListener('change', function () { readPicked(inp, function () { openApp(); }); });
     });
@@ -494,8 +600,15 @@
 
   /* ---------- Settings ---------- */
   function renderSettings() {
-    var at = readJSON('week.planAt', 0);
-    $('#planInfo').textContent = (Plan.data ? Plan.data.name : '') + ' · ' + L.t('loaded') + ' ' + when(at);
+    var at = readJSON('week.planAt', 0), src = Progress.d.src;
+    $('#planInfo').textContent = (Plan.data ? Plan.data.name : '') + ' · ' + L.t('updated') + ' ' + when(at);
+    $('#planWhere').textContent = L.t('Plan file') + ': ' + (src && src.id ? src.where + ' › ' + src.name
+      : DEMO ? L.t('this device (demo)') : 'OneDrive › Apps › My Week › plan.json');
+    var w = $('#planWarn');
+    w.textContent = Plan.missing ? L.t('That plan file is no longer in OneDrive (moved or deleted). The app keeps using the last copy. Choose the file again.')
+      : Plan.broken ? L.t('Your plan file has a mistake, so the app keeps using the last good copy.') + ' (' + Plan.broken + ')' : '';
+    w.hidden = !w.textContent;
+    $('#pickPlan').hidden = DEMO;
     var t = Auth.tokens;
     $('#acctInfo').textContent = DEMO ? L.t('Demo mode: nothing is sent to OneDrive.') : (L.t('Signed in as') + ' ' + ((t && t.name) || '?'));
     $('#signOut').hidden = DEMO; $('#syncNow').hidden = DEMO;
@@ -525,6 +638,7 @@
       Object.keys(Progress.d.shop).forEach(function (k) { Progress.d.shop[k] = { on: 0, updated: now() }; });
       Progress.save(); renderShop();
     });
+    $('#pickPlan').addEventListener('click', function () { openPicker(function () { renderAll(); renderSettings(); }); });
     $('#planFile').addEventListener('change', function () { readPicked($('#planFile'), function () { renderAll(); renderSettings(); }); });
     $('#downloadPlan').addEventListener('click', function () {
       var blob = new Blob([JSON.stringify(Plan.raw, null, 2)], { type: 'application/json' });
@@ -577,6 +691,8 @@
         // Open right away from the copy on this phone, then check OneDrive.
         if (Plan.load()) openApp();
         return Sync.run().then(function (changed) {
+          // Sign-in ran out (or the app asks for a new permission): sign in again once.
+          if (Sync.needLogin) return screenSignIn(L.t('Please sign in again. The app now also asks to read the plan file you pick.'));
           if (!Plan.data) {
             if (!Auth.tokens) return screenSignIn();
             return screenNeedPlan(Sync.failed ? L.t('Could not reach OneDrive. If you already loaded a plan, check your internet and reopen the app.') : '');

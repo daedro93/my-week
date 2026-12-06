@@ -151,3 +151,20 @@ main{max-width:640px;margin:0 auto;padding:16px 16px 56px}
 /* toast */
 .toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);opacity:0;pointer-events:none;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;transition:opacity .2s,transform .2s;max-width:90vw;z-index:20}
 .toast.on{opacity:1;transform:translate(-50%,0)}
+
+/* OneDrive file picker */
+.sheet{position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center}
+.sheetbox{background:var(--bg);width:100%;max-width:640px;max-height:86vh;overflow:auto;border-radius:16px 16px 0 0;padding:16px 16px 24px;display:grid;gap:10px}
+@media (min-width:700px){.sheet{align-items:center}.sheetbox{border-radius:16px}}
+.sheethead{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.sheethead h2{font-size:20px}
+.crumbs{display:flex;flex-wrap:wrap;align-items:center;gap:2px}
+.crumb{border:0;background:transparent;color:var(--accent);font-weight:600;font-size:14px;padding:6px 4px;cursor:pointer;min-height:36px}
+.crumbs .sep{color:var(--mute)}
+.flist{display:grid;gap:6px}
+.frow{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:10px 12px;min-height:48px;cursor:pointer;font-size:15px}
+.frow.file{border-color:var(--accent)}
+.frow:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.ficon{flex:0 0 auto}
+.fname{flex:1;min-width:0;overflow-wrap:anywhere}
+.where{margin:4px 0 8px;font-weight:600;font-size:14px;overflow-wrap:anywhere}

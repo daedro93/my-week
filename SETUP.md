@@ -32,11 +32,11 @@ No secret or password is needed.
 ## ☐ Step 3: First sign-in, lock it to you, load your plan
 
 1. Open `https://daedro93.github.io/my-week/` on your phone and tap **Sign in with Microsoft**.
-   It asks to "access its own app folder". That is all it can touch.
+   It asks to read your files (only to open the plan file you pick) and to use its own app folder.
 2. The page shows an **owner code**. Tap **Copy code** and send it to Claude.
 3. After Claude adds it, the page works **only for your account**.
-4. Tap **Choose plan file** and pick `my-week-plan.json`
-   (it is in OneDrive › Escritorio › Projects › planner).
+4. Tap **Choose from OneDrive** and pick `my-week-plan.json` from your My Week folder
+   (the app only reads it; edit it in OneDrive any time).
 5. In Chrome tap **⋮ → Add to Home screen**.
 
 On the laptop: open the same link and sign in. The plan comes from OneDrive by itself.
@@ -46,7 +46,7 @@ On the laptop: open the same link and sign in. The plan comes from OneDrive by i
 ## Why it's safe
 
 - 🔒 **Only you:** the page checks the owner code and closes for anyone else.
-- 📁 **One folder:** the app can only see its own folder, OneDrive › Apps › My Week. Not your other files.
+- 👀 **Read-only:** it reads the plan file you pick and can never change or delete your files. It only writes progress to its own folder (Apps › My Week).
 - 🚫 **No middleman:** no server. Your phone talks straight to Microsoft.
 - 🗝️ **No secrets or plan in the code:** the code is public, your plan is not.
 

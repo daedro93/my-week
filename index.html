@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@600;700&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=6">
+<link rel="stylesheet" href="styles.css?v=7">
 </head>
 <body>
 <header class="top">
@@ -71,11 +71,14 @@
     <div class="card">
       <h2 data-t>Your plan</h2>
       <p class="muted" id="planInfo"></p>
+      <p class="where" id="planWhere"></p>
+      <p class="warnline" id="planWarn" hidden></p>
       <div class="btnrow">
-        <label class="ghost filebtn"><span data-t>Load a plan file</span><input type="file" id="planFile" accept=".json,application/json"></label>
+        <button class="ghost" id="pickPlan" type="button" data-t>Choose a different plan file</button>
+        <label class="ghost filebtn"><span data-t>Load from this device</span><input type="file" id="planFile" accept=".json,application/json"></label>
         <button class="ghost" id="downloadPlan" type="button" data-t>Download my plan</button>
       </div>
-      <p class="muted small" data-t>To change your plan: download it, edit it, then load it again. Every device gets the new plan.</p>
+      <p class="muted small" data-t>To change your plan: edit the plan file in your OneDrive. The app picks up the change on every device next time it opens (or tap Sync now).</p>
     </div>
     <div class="card">
       <h2 data-t>Account and sync</h2>
@@ -91,9 +94,9 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="config.js?v=6"></script>
-<script src="i18n.js?v=6"></script>
-<script src="plan.js?v=6"></script>
-<script src="app.js?v=6"></script>
+<script src="config.js?v=7"></script>
+<script src="i18n.js?v=7"></script>
+<script src="plan.js?v=7"></script>
+<script src="app.js?v=7"></script>
 </body>
 </html>
