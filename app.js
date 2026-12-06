@@ -1151,11 +1151,29 @@
     skip.addEventListener('click', function () { s.close(); done(items); });
     row.appendChild(ok); row.appendChild(skip); box.appendChild(row);
   }
+  // A list that is not from the meals: give it a name, add items now if you like, then Create.
   function emptyList() {
-    var l = { id: newId(), name: L.t('List') + ' ' + shortDate(now()), status: 'active', days: [], created: now(), items: [] };
-    openListId = l.id; writeJSON('week.openList', openListId); listTab = 'buy'; storeFilter = '';
-    saveList(l);
-    setTimeout(function () { var i = $('#shop .addin'); if (i) i.focus(); }, 50);
+    var s = makeSheet(L.t('New empty list')), box = s.box;
+    var f = el('form', 'mealform'); box.appendChild(f);
+    var w1 = el('label', 'field'); w1.appendChild(el('span', 'flabel', L.t('1. Name of the list')));
+    var nm = el('input'); nm.type = 'text'; nm.className = 'urlin'; nm.maxLength = 60; nm.autocomplete = 'off';
+    nm.placeholder = L.t('e.g. Pharmacy, Hardware store'); w1.appendChild(nm); f.appendChild(w1);
+    var w2 = el('label', 'field'); w2.appendChild(el('span', 'flabel', L.t('2. Items (optional), one per line')));
+    var its = el('textarea'); its.rows = 5; its.placeholder = L.t('Toilet paper') + '\n' + L.t('Soap');
+    w2.appendChild(its); f.appendChild(w2);
+    f.appendChild(el('p', 'muted small', L.t('You can add items later with the + button or the box at the top of the list.')));
+    var go = el('button', 'nextbtn', L.t('Create list')); go.type = 'submit'; f.appendChild(go);
+    f.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var name = nm.value.trim();
+      if (!name) { nm.focus(); toast(L.t('Give the list a name.')); return; }
+      var l = { id: newId(), name: name, status: 'active', days: [], created: now(), items: [] };
+      its.value.split(/\n+/).map(function (x) { return x.trim(); }).filter(Boolean).forEach(function (n) { addExtra(l, n, '', ''); });
+      openListId = l.id; writeJSON('week.openList', openListId); listTab = 'buy'; storeFilter = '';
+      shopView = 'current'; writeJSON('week.shopView', shopView);
+      s.close(); saveList(l); toast(L.t('List created ✓'));
+    });
+    nm.focus();
   }
   function useAgain(old) {
     var items = (old.items || []).map(function (it) {
@@ -1811,6 +1829,7 @@
         if (h[2] === 'ticks') document.querySelectorAll('.cooksteps input').forEach(function (c, i) { if (i < 2) c.click(); });
       }, 300);
       if (h[1] === 'new' && h[0] !== 'shop') setTimeout(function () { $('#fabAdd').click(); }, 300);
+      if (h[0] === 'shop' && h[1] === 'empty') setTimeout(emptyList, 300);
       if (h[0] === 'shop' && h[1] === 'item') setTimeout(function () { $('#fabAdd').click(); }, 300);
       if (h[0] === 'shop' && h[1] === 'new') setTimeout(function () { newListFlow(); setTimeout(function () { var g = document.querySelector('.sheetbox .nextbtn'); if (g) g.click(); }, 100); }, 300);
       if (h[0] === 'shop' && (h[1] === 'list' || h[1] === 'sort')) setTimeout(function () {
