@@ -5,5 +5,5 @@ window.WEEK_CONFIG = {
 
   // Step 3: after your first sign-in, the page shows an "owner code". Paste it here.
   // From then on, the page only opens for your Microsoft account.
-  OWNER_HASH: ''
+  OWNER_HASH: '277a32350a61e0b3cc29bc26ee3d9bd1'
 };

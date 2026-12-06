@@ -3,8 +3,8 @@
  * It never stores anything from Microsoft or OneDrive: your plan copy lives in the app's own storage.
  * When you change any file, bump CACHE (and the ?v= numbers in index.html) so phones get the new version.
  */
-var CACHE = 'my-week-v5';
-var FILES = ['./', './index.html', './styles.css?v=5', './config.js?v=5', './i18n.js?v=5', './plan.js?v=5', './app.js?v=5',
+var CACHE = 'my-week-v6';
+var FILES = ['./', './index.html', './styles.css?v=6', './config.js?v=6', './i18n.js?v=6', './plan.js?v=6', './app.js?v=6',
   './guide.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', function (e) {
