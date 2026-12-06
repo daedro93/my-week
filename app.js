@@ -528,6 +528,8 @@
     document.querySelectorAll('.view').forEach(function (s) { s.classList.toggle('on', s.id === 'v-' + v); });
     document.querySelectorAll('.tab').forEach(function (b) { b.setAttribute('aria-selected', b.dataset.v === v ? 'true' : 'false'); });
     if (v === 'settings') renderSettings();
+    // The round +: an item on the Shopping tab, a meal everywhere else.
+    var fab = $('#fabAdd'); fab.setAttribute('aria-label', L.t(v === 'shop' ? 'Add an item' : 'Add a meal')); fab.title = fab.getAttribute('aria-label');
     window.scrollTo(0, 0);
     scrollTab();
   }
@@ -1215,6 +1217,9 @@
 
   function listCard(l, open) {
     var card = el('div', 'card slist' + (open ? ' open' : ''));
+    // Lists made before the non-food check: drop lines like "ONE filling of choice, below".
+    var clean = (l.items || []).filter(function (i) { return i.extra || !NOT_FOOD.test(String(i.name).replace(/\([^)]*\)/g, '')); });
+    if (clean.length !== (l.items || []).length) { l.items = clean; l.updated = now(); Progress.d.lists[l.id] = l; Progress.save(); }
     var items = l.items || [];
     var nFound = items.filter(function (i) { return i.state === 'found'; }).length;
     var nMiss = items.filter(function (i) { return i.state === 'missing'; }).length;
@@ -1311,23 +1316,20 @@
     });
     card.appendChild(tabs);
     if (spent) card.appendChild(el('p', 'spent', L.t('Spent so far') + ': ' + fmtMoney(spent)));
+    if (listTab === 'buy' && !assigning && nBuy) card.appendChild(el('p', 'muted small hint', L.t('☑ Tick a thing when it is in your cart. Tap ✎ for aisle, price, Not found or Remove.')));
 
     // 3. Anything else: soap, paper towels...
     if (listTab === 'buy' && !assigning) {
       var add = el('form', 'addline');
       var inp = el('input'); inp.type = 'text'; inp.className = 'addin urlin'; inp.maxLength = 80; inp.autocomplete = 'off';
-      inp.placeholder = L.t('Add something else (soap, paper towels…)');
-      inp.setAttribute('aria-label', L.t('Add something else (soap, paper towels…)'));
+      inp.placeholder = L.t('Add an item (toilet paper, soap…)');
+      inp.setAttribute('aria-label', L.t('Add an item (toilet paper, soap…)'));
       var ab = el('button', 'nextbtn slim', L.t('Add')); ab.type = 'submit';
       add.appendChild(inp); add.appendChild(ab);
       add.addEventListener('submit', function (e) {
         e.preventDefault();
         var n = inp.value.trim(); if (!n) return;
-        var key = 'x-' + (ingKey(n) || now().toString(36));
-        if (items.some(function (i) { return i.key === key && !i.state; })) { toast(L.t('Already on the list.')); return; }
-        var inf = infoFor(key);
-        items = l.items = items.filter(function (i) { return i.key !== key; });
-        l.items.push({ key: key, name: n, group: guessGroup(n), qty: '', meals: [], store: storeFilter || inf.store, aisle: inf.aisle, price: '', state: '', extra: true });
+        if (!addExtra(l, n, '', storeFilter)) return;
         saveList(l);
         setTimeout(function () { var i = $('#shop .addin'); if (i) i.focus(); }, 30);
       });
@@ -1401,6 +1403,50 @@
     if (q && !hits) { if (!none) { none = el('p', 'muted nohits', L.t('Nothing matches.')); var sw = card.querySelector('.itemsearch'); sw.parentNode.insertBefore(none, sw.nextSibling); } }
     else if (none) none.remove();
   }
+  // An item that is not from a meal (toilet paper, soap…). Returns false if it is already on the list.
+  function addExtra(l, n, qty, store) {
+    var key = 'x-' + (ingKey(n) || now().toString(36));
+    if ((l.items || []).some(function (i) { return i.key === key && !i.state; })) { toast(L.t('Already on the list.')); return false; }
+    var inf = infoFor(key);
+    l.items = (l.items || []).filter(function (i) { return i.key !== key; });
+    l.items.push({ key: key, name: n, group: guessGroup(n), qty: qty || '', meals: [], store: store || inf.store, aisle: inf.aisle, price: '', state: '', extra: true });
+    return true;
+  }
+  // The round + on the Shopping tab: add an item to the open list (or a new one).
+  function openAddItem() {
+    var act = lists('active');
+    var l = act.filter(function (x) { return x.id === openListId; })[0] || act[0];
+    var s = makeSheet(L.t('Add an item')), box = s.box;
+    box.appendChild(el('p', 'muted small', l ? L.t('Goes on') + ': ' + l.name : L.t('A new list will be started for it.')));
+    var f = el('form', 'mealform'); box.appendChild(f);
+    function field(label, input) { var w = el('label', 'field'); w.appendChild(el('span', 'flabel', L.t(label))); w.appendChild(input); f.appendChild(w); return input; }
+    var nm = el('input'); nm.type = 'text'; nm.className = 'urlin'; nm.maxLength = 80; nm.autocomplete = 'off'; nm.placeholder = L.t('Toilet paper');
+    field('What do you need?', nm);
+    var q = el('input'); q.type = 'text'; q.className = 'urlin'; q.maxLength = 30; q.autocomplete = 'off'; q.placeholder = L.t('e.g. 2 packs');
+    field('How much (optional)', q);
+    f.appendChild(el('span', 'flabel', L.t('Store (optional)')));
+    var picked = '', srow = el('div', 'storerow');
+    storeNames().forEach(function (n) {
+      var b = el('button', 'mealchip change storechip', n); b.type = 'button'; b.setAttribute('aria-pressed', 'false');
+      b.addEventListener('click', function () {
+        picked = picked === n ? '' : n;
+        srow.querySelectorAll('button').forEach(function (x) { x.setAttribute('aria-pressed', x.textContent === picked ? 'true' : 'false'); });
+      });
+      srow.appendChild(b);
+    });
+    f.appendChild(srow);
+    var go = el('button', 'nextbtn', L.t('Add to the list')); go.type = 'submit'; f.appendChild(go);
+    f.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var n = nm.value.trim(); if (!n) { nm.focus(); return; }
+      if (!l) { l = { id: newId(), name: L.t('List') + ' ' + shortDate(now()), status: 'active', days: [], created: now(), items: [] }; }
+      if (!addExtra(l, n, q.value.trim(), picked)) return;
+      openListId = l.id; writeJSON('week.openList', openListId); shopView = 'current'; writeJSON('week.shopView', shopView); listTab = 'buy';
+      saveList(l); toast(L.t('Added') + ': ' + n);
+      nm.value = ''; q.value = ''; nm.focus();             // stays open so you can add the next one
+    });
+    nm.focus();
+  }
   function doneButtons(l) {
     var row = el('div', 'btnrow');
     var again = el('button', 'nextbtn', '↻ ' + L.t('Use again')); again.type = 'button';
@@ -1434,14 +1480,14 @@
       r.appendChild(b);
       return r;
     }
+    // Row: [checkbox] [name, and under it: amount · Aisle/Price ✎]. Everything else opens from ✎.
     var cb = el('input'); cb.type = 'checkbox'; cb.id = id; cb.checked = it.state === 'found';
-    var lb = el('label'); lb.setAttribute('for', id); lb.appendChild(txt);
-    r.appendChild(cb); r.appendChild(lb);
-    cb.addEventListener('change', function () {
-      it.state = cb.checked ? 'found' : ''; if (cb.checked) it.foundAt = now(); else delete it.foundAt;
-      saveList(l);
-    });
-    // Aisle and price sit on the same line; tap them to open the editor under the thing.
+    cb.setAttribute('aria-label', L.t('In the cart') + ': ' + it.name);
+    var body = el('div', 'itbody');
+    var lb = el('label', 'iname', it.name); lb.setAttribute('for', id);
+    body.appendChild(lb);
+    var meta = el('div', 'itmeta');
+    if (it.qty) meta.appendChild(el('span', 'qty', '~' + it.qty));
     var isOpen = openItems[l.id + '|' + it.key];
     var info = el('button', 'infochip' + (isOpen ? ' on' : '')); info.type = 'button';
     info.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
@@ -1449,7 +1495,7 @@
     var shown2 = [];
     if (it.aisle) shown2.push(L.t('Aisle') + ' ' + it.aisle);
     if (it.price) shown2.push(fmtMoney(money(it.price)));
-    info.textContent = shown2.length ? shown2.join(' · ') + ' ✎' : L.t('Aisle') + ' · ' + L.t('Price') + ' ✎';
+    info.textContent = (shown2.length ? shown2.join(' · ') : '+ ' + L.t('Aisle') + ' / ' + L.t('Price')) + ' ✎';
     if (!shown2.length) info.classList.add('empty');
     info.addEventListener('click', function () {
       var k = l.id + '|' + it.key;
@@ -1457,15 +1503,17 @@
       renderShop();
       if (openItems[k]) setTimeout(function () { var f = document.getElementById(id + '-aisle'); if (f) f.focus(); }, 30);
     });
-    r.appendChild(info);
+    meta.appendChild(info);
+    body.appendChild(meta);
+    r.appendChild(cb); r.appendChild(body);
+    cb.addEventListener('change', function () {
+      it.state = cb.checked ? 'found' : ''; if (cb.checked) it.foundAt = now(); else delete it.foundAt;
+      saveList(l);
+    });
     if (it.state === 'missing') {
       var bk = el('button', 'ghost small', L.t('Back to list')); bk.type = 'button';
       bk.addEventListener('click', function () { it.state = ''; saveList(l); });
       r.appendChild(bk); cb.hidden = true;
-    } else if (!it.state) {
-      var nf = el('button', 'ghost small', L.t('Not found')); nf.type = 'button';
-      nf.addEventListener('click', function () { it.state = 'missing'; saveList(l); toast(L.t('Moved to Not found')); });
-      r.appendChild(nf);
     }
     if (!isOpen) return r;
 
@@ -1494,6 +1542,11 @@
       mb.setAttribute('aria-label', L.t('Which meals use it') + ': ' + it.name);
       mb.addEventListener('click', function () { showMeals(it, l); });
       more2.appendChild(mb);
+    }
+    if (!it.state) {
+      var nf = el('button', 'ghost small', '🚫 ' + L.t('Not found')); nf.type = 'button';
+      nf.addEventListener('click', function () { it.state = 'missing'; delete openItems[l.id + '|' + it.key]; saveList(l); toast(L.t('Moved to Not found')); });
+      more2.appendChild(nf);
     }
     var rx = el('button', 'ghost small danger', '✕ ' + L.t('Remove from this list')); rx.type = 'button';
     rx.addEventListener('click', function () { l.items = l.items.filter(function (x) { return x !== it; }); saveList(l); toast(L.t('Removed') + ': ' + it.name); });
@@ -1695,7 +1748,7 @@
     });
     $('#addMeal').addEventListener('click', function () { openMealEditor(null); });
     $('#importMeal').addEventListener('click', openImport);
-    $('#fabAdd').addEventListener('click', function () { openMealEditor(null); });
+    $('#fabAdd').addEventListener('click', function () { if (current === 'shop') openAddItem(); else openMealEditor(null); });
     $('#pickPlan').addEventListener('click', function () { openPicker(function () { renderAll(); renderSettings(); }); });
     $('#planFile').addEventListener('change', function () { readPicked($('#planFile'), function () { renderAll(); renderSettings(); }); });
     $('#downloadPlan').addEventListener('click', function () {
@@ -1732,12 +1785,15 @@
         if (h[2] === 'ticks') document.querySelectorAll('.cooksteps input').forEach(function (c, i) { if (i < 2) c.click(); });
       }, 300);
       if (h[1] === 'new' && h[0] !== 'shop') setTimeout(function () { $('#fabAdd').click(); }, 300);
+      if (h[0] === 'shop' && h[1] === 'item') setTimeout(function () { $('#fabAdd').click(); }, 300);
       if (h[0] === 'shop' && h[1] === 'new') setTimeout(function () { newListFlow(); setTimeout(function () { var g = document.querySelector('.sheetbox .nextbtn'); if (g) g.click(); }, 100); }, 300);
       if (h[0] === 'shop' && (h[1] === 'list' || h[1] === 'sort')) setTimeout(function () {
         var l = { id: 'demo', name: 'Groceries', status: 'active', days: P.ORDER.slice(), created: now(), items: buildItems(P.ORDER) };
         var sn = storeNames(); l.items.forEach(function (it, i) { if (i % 3) it.store = sn[i % sn.length] || ''; });
         l.items[2].aisle = '7'; l.items[2].price = '145'; l.items[4].aisle = '3'; openItems['demo|' + l.items[5].key] = 1;
         if (h[2] === 'search') itemQuery = 'ga';
+        l.items.push({ key: 'one filling', name: 'ONE Filling of Choice, below (beef, chicken or vegetable)', group: 'Meat', qty: '', meals: [], store: '', state: '' });
+        l.items.push({ key: 'chicken thigh', name: 'Chicken thighs (skinless boneless)', group: 'Meat', qty: '500 g', meals: [{ name: 'Quesadilla', qty: '500 g', times: 1 }], store: '', state: '' });
         l.items[0].state = 'found'; openListId = 'demo'; Progress.d.lists = { demo: l };
         if (h[1] === 'sort') sortStore = storeNames()[0] || '';
         renderShop();
