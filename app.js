@@ -514,19 +514,51 @@
   /* ---------- tabs ---------- */
   var TABS = [['day', 'Day'], ['week', 'Week'], ['work', 'Workout'], ['food', 'Food'], ['menu', 'Menu'], ['shop', 'Shopping'], ['settings', 'Settings']];
   var current = 'day';
+  // Bottom bar: the four main tabs plus More (Workout, Menu, Settings, Guide). One tap, no sliding.
+  var ICON = {
+    day: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+    week: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+    food: '<path d="M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10M16 21V3c-2 1.5-3 4-3 7v3h3"/>',
+    shop: '<path d="M3 4h2l2.4 11h10.2L20 8H6.3"/><circle cx="9" cy="19" r="1.5"/><circle cx="17" cy="19" r="1.5"/>',
+    more: '<path d="M4 7h16M4 12h16M4 17h16"/>'
+  };
+  var BAR = [['day', 'Day'], ['week', 'Week'], ['food', 'Food'], ['shop', 'Shopping'], ['more', 'More']];
+  var IN_MORE = ['work', 'menu', 'settings'];
   function buildTabs() {
     var tabsEl = $('#tabs'); tabsEl.innerHTML = '';
-    TABS.forEach(function (t) {
-      var b = el('button', 'tab', L.t(t[1])); b.type = 'button'; b.setAttribute('role', 'tab'); b.dataset.v = t[0];
-      b.setAttribute('aria-selected', t[0] === current ? 'true' : 'false');
-      b.addEventListener('click', function () { show(t[0]); });
+    BAR.forEach(function (t) {
+      var b = el('button', 'tab'); b.type = 'button'; b.dataset.v = t[0];
+      b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + ICON[t[0]] + '</svg>';
+      b.appendChild(el('span', null, L.t(t[1])));
+      b.addEventListener('click', function () { if (t[0] === 'more') openMore(); else show(t[0]); });
       tabsEl.appendChild(b);
     });
+    markTab();
+  }
+  function markTab() {
+    document.querySelectorAll('#tabs .tab').forEach(function (b) {
+      var on = b.dataset.v === current || (b.dataset.v === 'more' && IN_MORE.indexOf(current) >= 0);
+      if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+    });
+  }
+  function openMore() {
+    var s = makeSheet(L.t('More')), box = s.box;
+    var list = el('div', 'morelist');
+    [['work', '💪', 'Workout'], ['menu', '📋', 'Menu'], ['settings', '⚙', 'Settings']].forEach(function (t) {
+      var b = el('button', 'frow' + (current === t[0] ? ' file' : '')); b.type = 'button';
+      b.appendChild(el('span', 'moreicon', t[1])); b.appendChild(el('span', null, L.t(t[2])));
+      b.addEventListener('click', function () { s.close(); show(t[0]); });
+      list.appendChild(b);
+    });
+    var g = el('a', 'frow'); g.href = 'guide.html' + (L.lang === 'es' ? '#es' : '');
+    g.appendChild(el('span', 'moreicon', '📖')); g.appendChild(el('span', null, L.t('Guide')));
+    list.appendChild(g);
+    box.appendChild(list);
   }
   function show(v) {
     current = v;
     document.querySelectorAll('.view').forEach(function (s) { s.classList.toggle('on', s.id === 'v-' + v); });
-    document.querySelectorAll('.tab').forEach(function (b) { b.setAttribute('aria-selected', b.dataset.v === v ? 'true' : 'false'); });
+    markTab();
     if (v === 'settings') renderSettings();
     // The round +: an item on the Shopping tab, a meal everywhere else.
     var fab = $('#fabAdd'); fab.setAttribute('aria-label', L.t(v === 'shop' ? 'Add an item' : 'Add a meal')); fab.title = fab.getAttribute('aria-label');
@@ -534,10 +566,8 @@
     scrollTab();
   }
   // Keep the chosen tab visible in the tab row (it scrolls sideways on phones).
-  function scrollTab() {
-    var b = document.querySelector('.tab[aria-selected="true"]');
-    if (b) try { b.scrollIntoView({ inline: 'nearest', block: 'nearest' }); } catch (e) {}
-  }
+  function scrollTab() {}  // the bottom bar never needs scrolling
+
 
   /* ---------- Day tab: the timeline ---------- */
   var LABEL = { monday: 'Mon', tuesday: 'Tue', wednesday: 'Wed', thursday: 'Thu', friday: 'Fri', saturday: 'Sat', sunday: 'Sun' };
@@ -1851,6 +1881,7 @@
       }, 300);
       if (h[1] === 'new' && h[0] !== 'shop') setTimeout(function () { $('#fabAdd').click(); }, 300);
       if (h[0] === 'shop' && h[1] === 'empty') setTimeout(emptyList, 300);
+      if (h[0] === 'more') setTimeout(openMore, 300);
       if (h[0] === 'shop' && h[1] === 'item') setTimeout(function () { $('#fabAdd').click(); }, 300);
       if (h[0] === 'shop' && h[1] === 'new') setTimeout(function () { newListFlow(); setTimeout(function () { var g = document.querySelector('.sheetbox .nextbtn'); if (g) g.click(); }, 100); }, 300);
       if (h[0] === 'shop' && (h[1] === 'list' || h[1] === 'sort')) setTimeout(function () {

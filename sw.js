@@ -5,8 +5,8 @@
  * the saved copy is only used when there is no internet.
  * When you change any file, bump CACHE (and the ?v= numbers in index.html) so phones get the new version.
  */
-var CACHE = 'my-week-v27';
-var FILES = ['./', './styles.css?v=27', './config.js?v=27', './i18n.js?v=27', './plan.js?v=27', './app.js?v=27',
+var CACHE = 'my-week-v28';
+var FILES = ['./', './styles.css?v=28', './config.js?v=28', './i18n.js?v=28', './plan.js?v=28', './app.js?v=28',
   './guide.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', function (e) {
