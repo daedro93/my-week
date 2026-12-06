@@ -96,6 +96,14 @@
     'Please sign in again. The app now also asks to save your meals next to your plan file.':
       'Inicia sesión otra vez. Ahora la app también pide guardar tus comidas junto a tu archivo de plan.',
 
+    // meal steps on the Day timeline
+    'no meal picked yet': 'todavía sin comida', 'Recipe': 'Receta', 'Change': 'Cambiar',
+    'Pick a breakfast': 'Escoger desayuno', 'Pick a lunch': 'Escoger almuerzo', 'Pick a dinner': 'Escoger cena',
+    'How to make it': 'Cómo se hace', 'No recipe yet. Tap Edit recipe to add one.': 'Todavía sin receta. Toca Editar receta para agregarla.',
+    'Edit recipe': 'Editar receta', 'Save': 'Guardar',
+    'Tick the meals for this day. It applies every week; the Food tab shows the same.':
+      'Marca las comidas para este día. Aplica todas las semanas; la pestaña Comida muestra lo mismo.',
+
     // settings and sync
     'Your plan': 'Tu plan', 'Load a plan file': 'Cargar un archivo de plan', 'Download my plan': 'Descargar mi plan',
     'To change your plan: download it, edit it, then load it again. Every device gets the new plan.':

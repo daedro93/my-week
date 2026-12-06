@@ -564,18 +564,20 @@
         var c = el('div', 'curcard');
         c.appendChild(el('div', 'sec', L.t(it.block)));
         c.appendChild(el('div', 't', L.time(it.time)));
-        c.appendChild(el('div', 'big', L.pick(it.text, it.es)));
+        c.appendChild(el('div', 'big', stepText(it, name)));
+        if (it.meal) c.appendChild(mealLinks(it.meal, name, false));
         var btn = el('button', 'nextbtn', L.t(i === total - 1 ? 'Finish the day' : 'Done, next step')); btn.type = 'button';
         btn.addEventListener('click', function () { setPos(i + 1); renderDay(true); });
         c.appendChild(btn); li.appendChild(c); curEl = c;
       } else {
         var m = el('div', 'mini'); m.tabIndex = 0; m.setAttribute('role', 'button');
         m.appendChild(el('span', 't', L.time(it.time)));
-        m.appendChild(el('span', 'x', L.pick(it.text, it.es)));
+        m.appendChild(el('span', 'x', stepText(it, name)));
         var go = function () { setPos(i); renderDay(true); };
         m.addEventListener('click', go);
         m.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
         li.appendChild(m);
+        if (it.meal) li.appendChild(mealLinks(it.meal, name, true));
       }
       host.appendChild(li);
     });
@@ -587,6 +589,103 @@
     $('#prog').textContent = (pos >= total ? total : pos + 1) + ' ' + L.t('of') + ' ' + total;
     scrollToCurrent(host, curEl, move);
   }
+  /* ---------- meal steps on the timeline: show the assigned meal, open its recipe, change it ---------- */
+  // Which meals are on a day: the meals of that type whose days include it (set in the Food tab).
+  function mealsFor(day, type) { return Meals.list(type).filter(function (m) { return (m.days || []).indexOf(day) >= 0; }); }
+  function stepText(it, day) {
+    var t = L.pick(it.text, it.es);
+    if (!it.meal || t.indexOf('{meal}') < 0) return t;
+    var ms = mealsFor(day, it.meal);
+    return t.split('{meal}').join(ms.length ? ms.map(function (m) { return m.name; }).join(' / ') : L.t('no meal picked yet'));
+  }
+  var PICK_LABEL = { breakfast: 'Pick a breakfast', lunch: 'Pick a lunch', dinner: 'Pick a dinner' };
+  function mealLinks(type, day, small) {
+    var row = el('div', 'meallinks' + (small ? ' small' : ''));
+    mealsFor(day, type).forEach(function (m) {
+      var b = el('button', 'mealchip', '🍽 ' + m.name + ' ›'); b.type = 'button';
+      b.setAttribute('aria-label', L.t('Recipe') + ': ' + m.name);
+      b.addEventListener('click', function (e) { e.stopPropagation(); openRecipe(m); });
+      row.appendChild(b);
+    });
+    var ch = el('button', 'mealchip change', mealsFor(day, type).length ? L.t('Change') : '+ ' + L.t(PICK_LABEL[type])); ch.type = 'button';
+    ch.addEventListener('click', function (e) { e.stopPropagation(); openAssign(day, type); });
+    row.appendChild(ch);
+    return row;
+  }
+  // A sheet over the page with a title and a Close button. Returns { box, close }.
+  function makeSheet(title) {
+    var sheet = el('div', 'sheet'), box = el('div', 'sheetbox');
+    sheet.setAttribute('role', 'dialog'); sheet.setAttribute('aria-modal', 'true');
+    sheet.appendChild(box); document.body.appendChild(sheet);
+    function close() { sheet.remove(); document.removeEventListener('keydown', onKey); }
+    function onKey(e) { if (e.key === 'Escape') close(); }
+    document.addEventListener('keydown', onKey);
+    sheet.addEventListener('click', function (e) { if (e.target === sheet) close(); });
+    var head = el('div', 'sheethead'); head.appendChild(el('h2', null, title));
+    var x = el('button', 'ghost', L.t('Close')); x.type = 'button'; x.addEventListener('click', close); head.appendChild(x);
+    box.appendChild(head);
+    return { box: box, close: close };
+  }
+  // The recipe: how to make it and the ingredients, with a button to edit it.
+  function openRecipe(m) {
+    var s = makeSheet(m.name), box = s.box;
+    box.appendChild(el('span', 'mealdays', L.t(m.type.charAt(0).toUpperCase() + m.type.slice(1)) + ' · ' + daysLabel(m.days)));
+    box.appendChild(el('div', 'sub', L.t('How to make it')));
+    box.appendChild(el('p', m.notes ? 'recipe' : 'muted', m.notes || L.t('No recipe yet. Tap Edit recipe to add one.')));
+    var ing = (m.ingredients || []).filter(function (i) { return i && i.name; });
+    box.appendChild(el('div', 'sub', L.t('Ingredients')));
+    if (ing.length) {
+      var ul = el('ul', 'ing');
+      ing.forEach(function (i) { var li = el('li'); li.appendChild(el('span', null, i.name)); if (i.qty) li.appendChild(el('span', 'qty', i.qty)); ul.appendChild(li); });
+      box.appendChild(ul);
+    } else box.appendChild(el('p', 'muted', L.t('No ingredients yet.')));
+    var row = el('div', 'btnrow');
+    var eb = el('button', 'nextbtn', L.t('Edit recipe')); eb.type = 'button';
+    eb.addEventListener('click', function () { s.close(); openMealEditor(m, function () { renderDay(); }); });
+    row.appendChild(eb); box.appendChild(row);
+  }
+  // Change which meals are on this day: tick the ones you want. It changes the meals' days,
+  // so it applies every week and the Food tab shows the same.
+  function openAssign(day, type) {
+    var s = makeSheet(L.t(PICK_LABEL[type]) + ' · ' + L.t(FULL[day])), box = s.box;
+    box.appendChild(el('p', 'muted small', L.t('Tick the meals for this day. It applies every week; the Food tab shows the same.')));
+    var list = Meals.list(type);
+    if (!list.length) box.appendChild(el('p', 'muted', L.t('No meals here yet. Add one below.')));
+    var picks = el('div', 'flist'); box.appendChild(picks);
+    list.forEach(function (m) {
+      var on = (m.days || []).indexOf(day) >= 0;
+      var b = el('button', 'frow pick'); b.type = 'button'; b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      b.appendChild(el('span', 'ficon', on ? '☑' : '☐')); b.appendChild(el('span', 'fname', m.name));
+      b.appendChild(el('span', 'fdays', daysLabel(m.days)));
+      b.addEventListener('click', function () {
+        var now2 = b.getAttribute('aria-pressed') !== 'true';
+        b.setAttribute('aria-pressed', now2 ? 'true' : 'false'); b.firstChild.textContent = now2 ? '☑' : '☐';
+      });
+      b.dataset.id = m.id; picks.appendChild(b);
+    });
+    var row = el('div', 'btnrow');
+    var save = el('button', 'nextbtn', L.t('Save')); save.type = 'button';
+    save.addEventListener('click', function () {
+      var changed = 0;
+      Array.prototype.forEach.call(picks.children, function (b) {
+        var m = Meals.d[b.dataset.id]; if (!m) return;
+        var want = b.getAttribute('aria-pressed') === 'true', has = (m.days || []).indexOf(day) >= 0;
+        if (want === has) return;
+        var copy = JSON.parse(JSON.stringify(m));
+        copy.days = want ? (copy.days || []).concat([day]) : copy.days.filter(function (d) { return d !== day; });
+        Meals.d[m.id] = copy; Meals.d[m.id].updated = now(); changed++;
+      });
+      if (changed) Meals.save();
+      s.close(); renderDay(); renderFood(); if (changed) toast(L.t('Saved ✓'));
+    });
+    var add = el('button', 'ghost', L.t('New meal')); add.type = 'button';
+    add.addEventListener('click', function () {
+      s.close();
+      openMealEditor(null, function () { renderDay(); }, { type: type, days: [day] });
+    });
+    row.appendChild(save); row.appendChild(add); box.appendChild(row);
+  }
+
   // Bring the current step into view: sideways in horizontal mode, down the page in vertical mode.
   function scrollToCurrent(host, curEl, smooth) {
     if (!curEl) return;
@@ -748,9 +847,9 @@
   }
 
   // Add or edit one meal, in a sheet over the page.
-  function openMealEditor(meal) {
+  function openMealEditor(meal, after, preset) {
     var isNew = !meal;
-    var m = JSON.parse(JSON.stringify(meal || { id: 'm-' + now().toString(36) + Math.random().toString(36).slice(2, 6), type: mealType, name: '', days: [], notes: '', ingredients: [] }));
+    var m = JSON.parse(JSON.stringify(meal || Object.assign({ id: 'm-' + now().toString(36) + Math.random().toString(36).slice(2, 6), type: mealType, name: '', days: [], notes: '', ingredients: [] }, preset || {})));
     if (!m.ingredients.length) m.ingredients.push({ name: '', qty: '', group: 'Other' });
     var sheet = el('div', 'sheet'), box = el('form', 'sheetbox mealform');
     sheet.setAttribute('role', 'dialog'); sheet.setAttribute('aria-modal', 'true');
@@ -819,7 +918,7 @@
       }).filter(function (i) { return i.name; });
       Meals.put(m);
       mealType = m.type; writeJSON('week.mealType', mealType);
-      close(); renderFood(); toast(L.t('Saved ✓'));
+      close(); renderFood(); if (after) after(); toast(L.t('Saved ✓'));
     });
     if (isNew) name.focus();
   }
@@ -888,6 +987,8 @@
       var h = location.hash.slice(1).split('-');
       if (TABS.some(function (t) { return t[0] === h[0]; })) show(h[0]);
       if (h[1] === 'edit') setTimeout(function () { var m = Meals.list(mealType)[0]; openMealEditor(m || null); }, 300);
+      if (h[1] === 'recipe') setTimeout(function () { var m = mealsFor('monday', 'dinner')[0]; if (m) openRecipe(m); }, 300);
+      if (h[1] === 'assign') setTimeout(function () { openAssign('monday', 'dinner'); }, 300);
     }
   }
 

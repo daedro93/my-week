@@ -196,3 +196,16 @@ main{max-width:640px;margin:0 auto;padding:16px 16px 56px}
 .ingrow{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1.4fr) 44px;gap:6px;align-items:center}
 @media (max-width:520px){.ingrow{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 44px}.ingrow .iname{grid-column:1 / -1}}
 .idel{padding:0;min-height:44px}
+
+/* meal steps on the timeline */
+.meallinks{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 2px}
+.meallinks.small{margin:-4px 0 12px}
+.mealchip{border:1px solid var(--accent);background:var(--soft);color:var(--ink);border-radius:999px;padding:6px 12px;font-size:14px;font-weight:600;cursor:pointer;min-height:36px;text-align:left}
+.mealchip.change{background:transparent;border-color:var(--line);color:var(--accent)}
+.meallinks.small .mealchip{font-size:13px;min-height:32px;padding:4px 10px}
+.mealchip:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.tl.h .meallinks.small{margin:8px 0 0}
+.recipe{margin:0;white-space:pre-wrap}
+.frow.pick[aria-pressed="true"]{border-color:var(--accent);background:var(--soft)}
+.fdays{font-size:12px;color:var(--mute);flex:0 0 auto}
+.sheetbox .sub{font-family:var(--disp);font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);margin:6px 0 0}
