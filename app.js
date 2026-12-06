@@ -329,11 +329,12 @@
         b.addEventListener('click', function () { Auth.login(false, true); });
         list.appendChild(b);
       }
-      if (Auth.tokens && Auth.tokens.scope && !Auth.canRead()) return askPermission();
+      if (!Auth.canRead()) return askPermission();
       box.appendChild(el('p', 'muted small', L.t('Only folders and .json files are shown. The app only reads the file, it never changes it.')));
       var here = trail[trail.length - 1];
       listFolder(here.id).then(function (items) {
         list.innerHTML = '';
+        if (!here.id && !items.length) return askPermission(); // an empty OneDrive top level means no read permission
         var folders = items.filter(function (i) { return i.folder; });
         var files = items.filter(function (i) { return i.file && /\.json$/i.test(i.name); });
         var byName = function (a, b) { return a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }); };
