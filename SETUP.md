@@ -43,6 +43,21 @@ On the laptop: open the same link and sign in. The plan comes from OneDrive by i
 
 ---
 
+## ☐ Step 4: Recipe reader for "Add from a web address" (Cloudflare, free)
+
+Recipe sites don't let other pages read them directly, so a tiny free helper reads the page and
+sends back only the recipe. Free plan: 100,000 requests a day, no card.
+
+1. Make a free account at **dash.cloudflare.com/sign-up**.
+2. Go to **Workers & Pages → Create → Create Worker**. Name it `my-week-recipes` → **Deploy**.
+3. Tap **Edit code**, delete what is there, paste all of `cloudflare/recipe-fetcher.js`, then **Deploy**.
+4. Copy its address (looks like `https://my-week-recipes.YOURNAME.workers.dev`) and send it to Claude.
+5. Claude puts it in `config.js` (`RECIPE_FETCHER`) and updates the app.
+
+It only answers your app's address and only returns recipes, so nobody else can use it.
+
+---
+
 ## Why it's safe
 
 - 🔒 **Only you:** the page checks the owner code and closes for anyone else.

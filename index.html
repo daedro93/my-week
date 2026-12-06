@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://login.microsoftonline.com https://graph.microsoft.com https://*.1drv.com https://*.livefilestore.com https://*.sharepoint.com https://*.microsoftpersonalcontent.com https://api.onedrive.com; base-uri 'none'; object-src 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://login.microsoftonline.com https://graph.microsoft.com https://*.1drv.com https://*.livefilestore.com https://*.sharepoint.com https://*.microsoftpersonalcontent.com https://api.onedrive.com https://*.workers.dev; base-uri 'none'; object-src 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex, nofollow">
 <title>My Week</title>
@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@600;700&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=14">
+<link rel="stylesheet" href="styles.css?v=15">
 </head>
 <body>
 <header class="top">
@@ -62,7 +62,7 @@
   <section class="view" id="v-food">
     <div class="seg mealseg" id="mealSeg" role="group" aria-label="Meal" data-t-label><button type="button" data-m="breakfast" data-t>Breakfast</button><button type="button" data-m="lunch" data-t>Lunch</button><button type="button" data-m="dinner" data-t>Dinner</button></div>
     <div id="mealList"></div>
-    <button class="nextbtn addmeal" id="addMeal" type="button"></button>
+    <div class="addrow2"><button class="nextbtn" id="addMeal" type="button"></button><button class="ghost" id="importMeal" type="button" data-t>🔗 Add from a web address</button></div>
     <h2 class="tipshead" id="tipsHead" data-t hidden>Recipes and tips</h2>
     <div id="c-food"></div>
   </section>
@@ -101,9 +101,9 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="config.js?v=14"></script>
-<script src="i18n.js?v=14"></script>
-<script src="plan.js?v=14"></script>
-<script src="app.js?v=14"></script>
+<script src="config.js?v=15"></script>
+<script src="i18n.js?v=15"></script>
+<script src="plan.js?v=15"></script>
+<script src="app.js?v=15"></script>
 </body>
 </html>

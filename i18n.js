@@ -101,6 +101,21 @@
     'Pick a breakfast': 'Escoger desayuno', 'Pick a lunch': 'Escoger almuerzo', 'Pick a dinner': 'Escoger cena',
     'How to make it': 'Cómo se hace', 'No recipe yet. Tap Edit recipe to add one.': 'Todavía sin receta. Toca Editar receta para agregarla.',
     'Edit recipe': 'Editar receta', 'Save': 'Guardar',
+    // recipe sheet, cooking mode, import from a web address
+    'Serves': 'Porciones:', 'Cooking mode': 'Modo cocina', 'Keeps the screen on while you cook.': 'Mantiene la pantalla encendida mientras cocinas.',
+    'This browser cannot keep the screen on.': 'Este navegador no puede mantener la pantalla encendida.',
+    'Steps': 'Pasos', 'steps done': 'pasos hechos', 'Clear the ticks': 'Borrar las marcas',
+    'No steps yet. Tap Edit recipe to add them, one per line.': 'Todavía sin pasos. Toca Editar receta para agregarlos, uno por línea.',
+    'Original recipe': 'Receta original', 'Open recipe': 'Abrir receta', 'From': 'De',
+    'Add from a web address': 'Agregar desde una dirección web', '🔗 Add from a web address': '🔗 Agregar desde una dirección web',
+    'The recipe fetcher is not set up yet. Follow SETUP.md, step 4 (Cloudflare).': 'El lector de recetas todavía no está listo. Sigue SETUP.md, paso 4 (Cloudflare).',
+    'Paste the link to a recipe page. The app reads the recipe from it, then you check it and save.': 'Pega el enlace de una página de receta. La app lee la receta; luego la revisas y la guardas.',
+    'Get recipe': 'Traer receta', 'That does not look like a web address.': 'Eso no parece una dirección web.',
+    'Reading the recipe…': 'Leyendo la receta…',
+    'No recipe found on that page. You can add it by hand with + Add.': 'No se encontró una receta en esa página. Puedes agregarla a mano con + Agregar.',
+    'Could not read that page. Some sites block this; you can add it by hand with + Add.': 'No se pudo leer esa página. Algunos sitios lo bloquean; puedes agregarla a mano con + Agregar.',
+    'Check it, pick the days, then Save.': 'Revísala, escoge los días y luego Guarda.',
+    'Could not reach the recipe fetcher.': 'No se pudo conectar con el lector de recetas.', 'You are offline.': 'No tienes internet.',
     'Tick the meals for this day. It applies every week; the Food tab shows the same.':
       'Marca las comidas para este día. Aplica todas las semanas; la pestaña Comida muestra lo mismo.',
 

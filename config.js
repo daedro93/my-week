@@ -5,5 +5,9 @@ window.WEEK_CONFIG = {
 
   // Step 3: after your first sign-in, the page shows an "owner code". Paste it here.
   // From then on, the page only opens for your Microsoft account.
-  OWNER_HASH: '277a32350a61e0b3cc29bc26ee3d9bd1'
+  OWNER_HASH: '277a32350a61e0b3cc29bc26ee3d9bd1',
+
+  // Your Cloudflare recipe fetcher (cloudflare/recipe-fetcher.js), for "Add from a web address".
+  // Looks like https://my-week-recipes.YOURNAME.workers.dev
+  RECIPE_FETCHER: ''
 };

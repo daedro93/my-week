@@ -273,7 +273,7 @@
   /* ---------- progress + sync ---------- */
   // pos: your place in each day, by date. shop: shopping checks. Each entry carries "updated" so
   // the newest wins when two devices meet.
-  function blank() { return { pos: {}, shop: {}, src: null }; }
+  function blank() { return { pos: {}, shop: {}, cook: {}, src: null }; }
   var Progress = {
     d: Object.assign(blank(), readJSON('week.progress', {})),
     save: function () { writeJSON('week.progress', this.d); Sync.schedule(); }
@@ -286,6 +286,8 @@
   function prune(d) { // forget day positions older than 8 weeks
     var cut = now() - 56 * 864e5;
     Object.keys(d.pos).forEach(function (k) { if ((d.pos[k].updated || 0) < cut) delete d.pos[k]; });
+    d.cook = d.cook || {};
+    Object.keys(d.cook).forEach(function (k) { if ((d.cook[k].updated || 0) < cut) delete d.cook[k]; });
     return d;
   }
   var Sync = {
@@ -308,6 +310,7 @@
           var a = Progress.d.src, b = f.data.src;
           Progress.d = prune({
             pos: mergeMap(Progress.d.pos, f.data.pos), shop: mergeMap(Progress.d.shop, f.data.shop),
+            cook: mergeMap(Progress.d.cook, f.data.cook),
             src: b && (!a || (b.updated || 0) > (a.updated || 0)) ? b : a
           });
           writeJSON('week.progress', Progress.d);
@@ -604,7 +607,7 @@
     mealsFor(day, type).forEach(function (m) {
       var b = el('button', 'mealchip', '🍽 ' + m.name + ' ›'); b.type = 'button';
       b.setAttribute('aria-label', L.t('Recipe') + ': ' + m.name);
-      b.addEventListener('click', function (e) { e.stopPropagation(); openRecipe(m); });
+      b.addEventListener('click', function (e) { e.stopPropagation(); openRecipe(m, day); });
       row.appendChild(b);
     });
     var ch = el('button', 'mealchip change', mealsFor(day, type).length ? L.t('Change') : '+ ' + L.t(PICK_LABEL[type])); ch.type = 'button';
@@ -626,12 +629,59 @@
     box.appendChild(head);
     return { box: box, close: close };
   }
-  // The recipe: how to make it and the ingredients, with a button to edit it.
-  function openRecipe(m) {
+  // "Serves 4 · 30 min"
+  function recipeFacts(m) {
+    var f = [];
+    if (m.servings) f.push(L.t('Serves') + ' ' + m.servings);
+    if (m.minutes) f.push(m.minutes + ' min');
+    return f.join(' · ');
+  }
+  // Keep the screen on while cooking (Screen Wake Lock). Re-asks when you come back to the app.
+  var Wake = {
+    lock: null, on: false,
+    enable: function () {
+      var self = this;
+      if (!('wakeLock' in navigator)) { toast(L.t('This browser cannot keep the screen on.')); return Promise.resolve(false); }
+      return navigator.wakeLock.request('screen').then(function (l) {
+        self.lock = l; self.on = true;
+        l.addEventListener('release', function () { self.lock = null; });
+        return true;
+      }).catch(function () { toast(L.t('This browser cannot keep the screen on.')); return false; });
+    },
+    disable: function () { this.on = false; if (this.lock) { this.lock.release().catch(function () {}); this.lock = null; } }
+  };
+  document.addEventListener('visibilitychange', function () {
+    if (Wake.on && !Wake.lock && document.visibilityState === 'visible') Wake.enable();
+  });
+
+  // The recipe: facts, ingredients, steps you can tick off, and Cooking mode.
+  // Ticks are kept for that day (from the Day tab: the day you are on; from Food: today) and sync.
+  function openRecipe(m, day) {
+    day = day || JS_DAY[today.getDay()];
+    var key = dateKey(P.ORDER.indexOf(day)) + '|' + m.id;
     var s = makeSheet(m.name), box = s.box;
-    box.appendChild(el('span', 'mealdays', L.t(m.type.charAt(0).toUpperCase() + m.type.slice(1)) + ' · ' + daysLabel(m.days)));
-    box.appendChild(el('div', 'sub', L.t('How to make it')));
-    box.appendChild(el('p', m.notes ? 'recipe' : 'muted', m.notes || L.t('No recipe yet. Tap Edit recipe to add one.')));
+    var closeSheet = s.close;
+    s.close = function () { Wake.disable(); closeSheet(); };
+    box.querySelector('.sheethead .ghost').onclick = s.close;
+    box.parentNode.onclick = function (e) { if (e.target === box.parentNode) s.close(); };
+
+    var meta = L.t(m.type.charAt(0).toUpperCase() + m.type.slice(1)) + ' · ' + daysLabel(m.days);
+    var facts = recipeFacts(m);
+    box.appendChild(el('span', 'mealdays', meta + (facts ? ' · ' + facts : '')));
+
+    // Cooking mode switch
+    var cm = el('label', 'cookmode');
+    var cb = el('input'); cb.type = 'checkbox'; cb.setAttribute('role', 'switch');
+    cm.appendChild(cb);
+    var cmt = el('span'); cmt.appendChild(el('b', null, L.t('Cooking mode'))); cmt.appendChild(el('span', 'muted small', L.t('Keeps the screen on while you cook.')));
+    cm.appendChild(cmt); box.appendChild(cm);
+    cb.addEventListener('change', function () {
+      if (cb.checked) Wake.enable().then(function (ok) { cb.checked = ok; box.classList.toggle('cooking', ok); });
+      else { Wake.disable(); box.classList.remove('cooking'); }
+    });
+
+    if (m.notes) box.appendChild(el('p', 'muted', m.notes));
+
     var ing = (m.ingredients || []).filter(function (i) { return i && i.name; });
     box.appendChild(el('div', 'sub', L.t('Ingredients')));
     if (ing.length) {
@@ -639,11 +689,114 @@
       ing.forEach(function (i) { var li = el('li'); li.appendChild(el('span', null, i.name)); if (i.qty) li.appendChild(el('span', 'qty', i.qty)); ul.appendChild(li); });
       box.appendChild(ul);
     } else box.appendChild(el('p', 'muted', L.t('No ingredients yet.')));
+
+    var steps = m.steps || [];
+    box.appendChild(el('div', 'sub', L.t('Steps')));
+    if (steps.length) {
+      var done = ((Progress.d.cook || {})[key] || {}).done || [];
+      var count = el('p', 'muted small');
+      var ol = el('ol', 'cooksteps');
+      function updateCount() {
+        var n = ol.querySelectorAll('input:checked').length;
+        count.textContent = n + ' ' + L.t('of') + ' ' + steps.length + ' ' + L.t('steps done');
+      }
+      steps.forEach(function (t, idx) {
+        var li = el('li', done.indexOf(idx) >= 0 ? 'done' : '');
+        var id = 'ck-' + m.id + '-' + idx;
+        var c = el('input'); c.type = 'checkbox'; c.id = id; c.checked = done.indexOf(idx) >= 0;
+        var lb = el('label', null, t); lb.setAttribute('for', id);
+        c.addEventListener('change', function () {
+          li.classList.toggle('done', c.checked);
+          var list = Array.prototype.map.call(ol.querySelectorAll('input'), function (x, k) { return x.checked ? k : -1; }).filter(function (k) { return k >= 0; });
+          Progress.d.cook = Progress.d.cook || {};
+          Progress.d.cook[key] = { done: list, updated: now() };
+          Progress.save(); updateCount();
+        });
+        li.appendChild(c); li.appendChild(lb); ol.appendChild(li);
+      });
+      box.appendChild(count); box.appendChild(ol); updateCount();
+      var clr = el('button', 'ghost', L.t('Clear the ticks')); clr.type = 'button';
+      clr.addEventListener('click', function () {
+        ol.querySelectorAll('input').forEach(function (x) { x.checked = false; x.parentNode.classList.remove('done'); });
+        Progress.d.cook[key] = { done: [], updated: now() }; Progress.save(); updateCount();
+      });
+      box.appendChild(clr);
+    } else box.appendChild(el('p', 'muted', L.t('No steps yet. Tap Edit recipe to add them, one per line.')));
+
+    if (m.source && /^https?:\/\//i.test(m.source)) {
+      var a = el('a', 'srclink', L.t('Original recipe') + ' ↗'); a.href = m.source; a.target = '_blank'; a.rel = 'noopener noreferrer';
+      box.appendChild(a);
+    }
     var row = el('div', 'btnrow');
     var eb = el('button', 'nextbtn', L.t('Edit recipe')); eb.type = 'button';
     eb.addEventListener('click', function () { s.close(); openMealEditor(m, function () { renderDay(); }); });
     row.appendChild(eb); box.appendChild(row);
   }
+
+  /* ---------- import a recipe from a web address (through your Cloudflare fetcher) ---------- */
+  var GROUP_WORDS = [
+    ['Spices & sauces', /\b(salt|black pepper|white pepper|peppercorns?|paprika|cumin|oregano|chil[ie] powder|cayenne|garlic powder|onion powder|cinnamon|thyme|rosemary|basil|bay lea|turmeric|curry|seasoning|sauce|vinegar|mustard|ketchup|mayo|salsa|stock cube|bouillon|spice|chipotle|sriracha|honey|sugar|[a-z]+ powder)\b/i],
+    ['Meat', /\b(beef|steak|chicken|pork|sausage|chorizo|bacon|ham|turkey|lamb|mince|ground meat|fish|salmon|tuna|shrimp|prawns?|tenderloin|brisket|ribs?|thighs?|breast)\b/i],
+    ['Dairy & eggs', /\b(cheese|quesillo|milk|cream|butter|eggs?|yog(h)?urt|sour cream|crema|parmesan|mozzarella|cheddar)\b/i],
+    ['Bread & tortillas', /\b(tortillas?|bread|buns?|wraps?|pita|baguette|rolls?)\b/i],
+    ['Vegetables', /\b(onions?|garlic|peppers?|capsicum|tomato(es)?|potato(es)?|lettuce|kale|spinach|carrots?|celery|cilantro|coriander|parsley|lim(e|es)|lemons?|oranges?|avocados?|plantains?|jalape(n|ñ)os?|chil(e|i|ies)|cucumbers?|zucchini|mushrooms?|corn|beans? sprouts|scallions?|green onions?|cabbage|broccoli|ginger)\b/i],
+    ['Pantry', /\b(rice|beans|flour|oil|stock|broth|pasta|noodles|oats|cornstarch|baking|lentils|canned|tin)\b/i]
+  ];
+  function guessGroup(name) {
+    for (var i = 0; i < GROUP_WORDS.length; i++) if (GROUP_WORDS[i][1].test(name)) return GROUP_WORDS[i][0];
+    return 'Other';
+  }
+  // "1 1/2 lb / 680g flank steak (, sliced)" -> { qty: "1 1/2 lb / 680g", name: "flank steak (sliced)" }
+  var UNIT = '(?:cups?|c\\.|tbsps?|tablespoons?|tsps?|teaspoons?|lbs?|pounds?|oz|ounces?|g|grams?|kg|kilos?|ml|l|litres?|liters?|cloves?|pinch(?:es)?|cans?|tins?|packets?|bunch(?:es)?|slices?|sticks?|handfuls?|pieces?)';
+  var QTY_RE = new RegExp('^((?:(?:\\d+(?:[.,]\\d+)?|\\d+\\/\\d+|[¼½¾⅓⅔⅛])(?:\\s*(?:-|to)\\s*)?\\s*)+' + UNIT + '?\\.?(?:\\s*\\/\\s*(?:\\d+\\/\\d+|\\d+(?:[.,]\\d+)?)\\s*' + UNIT + '?)?)\\s+(.+)$', 'i');
+  function splitIngredient(line) {
+    var t = String(line).replace(/\(\s*,\s*/g, '(').replace(/\(\(/g, '(').replace(/\)\)/g, ')').replace(/\(\s*note\s*\d+\s*\)/gi, '').replace(/\(\s*\)/g, '').replace(/\s+/g, ' ').trim();
+    var m = QTY_RE.exec(t);
+    var qty = m ? m[1].trim() : '', name = m ? m[2].trim() : t;
+    var open = (name.match(/\(/g) || []).length - (name.match(/\)/g) || []).length;
+    while (open-- > 0) name += ')';                    // close any bracket the site left open
+    return { name: name.charAt(0).toUpperCase() + name.slice(1), qty: qty, group: guessGroup(name) };
+  }
+  function openImport() {
+    var s = makeSheet(L.t('Add from a web address')), box = s.box;
+    if (!CFG.RECIPE_FETCHER) {
+      box.appendChild(el('p', 'warnline', L.t('The recipe fetcher is not set up yet. Follow SETUP.md, step 4 (Cloudflare).')));
+      return;
+    }
+    box.appendChild(el('p', 'muted small', L.t('Paste the link to a recipe page. The app reads the recipe from it, then you check it and save.')));
+    var inp = el('input'); inp.type = 'url'; inp.inputMode = 'url'; inp.placeholder = 'https://…'; inp.className = 'urlin'; inp.autocomplete = 'off';
+    box.appendChild(inp);
+    var go = el('button', 'nextbtn', L.t('Get recipe')); go.type = 'button'; box.appendChild(go);
+    var msg = el('p', 'muted small'); box.appendChild(msg);
+    function get() {
+      var url = inp.value.trim();
+      if (!/^https?:\/\/\S+\.\S+/i.test(url)) { msg.textContent = L.t('That does not look like a web address.'); inp.focus(); return; }
+      go.disabled = true; msg.textContent = L.t('Reading the recipe…');
+      fetch(CFG.RECIPE_FETCHER.replace(/\/$/, '') + '/?url=' + enc(url), { credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store' })
+        .then(function (r) { return r.json().catch(function () { return {}; }); })
+        .then(function (j) {
+          go.disabled = false;
+          if (!j || !j.recipe) {
+            msg.textContent = j && /no recipe/.test(j.error || '') ? L.t('No recipe found on that page. You can add it by hand with + Add.')
+              : L.t('Could not read that page. Some sites block this; you can add it by hand with + Add.');
+            return;
+          }
+          var r = j.recipe;
+          s.close();
+          openMealEditor(null, null, {
+            type: mealType, name: r.name || '', notes: r.description || '', steps: r.steps || [],
+            ingredients: (r.ingredients || []).map(splitIngredient), source: r.source || url,
+            servings: r.servings || '', minutes: r.totalMinutes || 0
+          });
+          toast(L.t('Check it, pick the days, then Save.'));
+        })
+        .catch(function () { go.disabled = false; msg.textContent = navigator.onLine ? L.t('Could not reach the recipe fetcher.') : L.t('You are offline.'); });
+    }
+    go.addEventListener('click', get);
+    inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); get(); } });
+    inp.focus();
+  }
+
   // Change which meals are on this day: tick the ones you want. It changes the meals' days,
   // so it applies every week and the Food tab shows the same.
   function openAssign(day, type) {
@@ -823,6 +976,8 @@
       h.appendChild(el('span', 'mealdays', daysLabel(m.days)));
       card.appendChild(h);
       if (m.notes) card.appendChild(el('p', 'muted', m.notes));
+      var facts = recipeFacts(m);
+      if (facts) card.appendChild(el('p', 'facts', facts));
       var ing = (m.ingredients || []).filter(function (i) { return i && i.name; });
       if (ing.length) {
         card.appendChild(el('div', 'sub', L.t('Ingredients')));
@@ -841,7 +996,8 @@
         if (!window.confirm(L.t('Remove this meal?') + '\n' + m.name)) return;
         Meals.remove(m.id); renderFood(); toast(L.t('Removed'));
       });
-      row.appendChild(eb); row.appendChild(rb); card.appendChild(row);
+      var ob = el('button', 'ghost', L.t('Open recipe')); ob.type = 'button'; ob.addEventListener('click', function () { openRecipe(m); });
+      row.appendChild(ob); row.appendChild(eb); row.appendChild(rb); card.appendChild(row);
       host.appendChild(card);
     });
   }
@@ -882,8 +1038,11 @@
     });
     box.appendChild(dayRow);
 
-    var notes = el('textarea'); notes.rows = 3; notes.value = m.notes || '';
-    field('How to make it (optional)', notes);
+    var notes = el('textarea'); notes.rows = 2; notes.value = m.notes || '';
+    field('Notes (optional)', notes);
+    var stepsBox = el('textarea'); stepsBox.rows = 6; stepsBox.value = (m.steps || []).join('\n');
+    field('Steps, one per line (optional)', stepsBox);
+    if (m.source) { var sl = el('p', 'muted small', L.t('From') + ': ' + m.source); box.appendChild(sl); }
 
     box.appendChild(el('span', 'flabel', L.t('Ingredients')));
     var ingBox = el('div', 'ingedit'); box.appendChild(ingBox);
@@ -912,6 +1071,7 @@
       var nm = name.value.trim();
       if (!nm) { name.focus(); toast(L.t('Give the meal a name.')); return; }
       m.name = nm; m.type = type.value; m.notes = notes.value.trim();
+      m.steps = stepsBox.value.split(/\n+/).map(function (x) { return x.trim(); }).filter(Boolean);
       m.days = Array.prototype.filter.call(dayRow.children, function (b) { return b.getAttribute('aria-pressed') === 'true'; }).map(function (b) { return b.dataset.d; });
       m.ingredients = Array.prototype.map.call(ingBox.children, function (r) {
         return { name: r.querySelector('.iname').value.trim(), qty: r.querySelector('.iqty').value.trim(), group: r.querySelector('.igroup').value };
@@ -955,6 +1115,7 @@
       b.addEventListener('click', function () { mealType = b.dataset.m; writeJSON('week.mealType', mealType); renderFood(); });
     });
     $('#addMeal').addEventListener('click', function () { openMealEditor(null); });
+    $('#importMeal').addEventListener('click', openImport);
     $('#pickPlan').addEventListener('click', function () { openPicker(function () { renderAll(); renderSettings(); }); });
     $('#planFile').addEventListener('change', function () { readPicked($('#planFile'), function () { renderAll(); renderSettings(); }); });
     $('#downloadPlan').addEventListener('click', function () {
@@ -987,7 +1148,10 @@
       var h = location.hash.slice(1).split('-');
       if (TABS.some(function (t) { return t[0] === h[0]; })) show(h[0]);
       if (h[1] === 'edit') setTimeout(function () { var m = Meals.list(mealType)[0]; openMealEditor(m || null); }, 300);
-      if (h[1] === 'recipe') setTimeout(function () { var m = mealsFor('monday', 'dinner')[0]; if (m) openRecipe(m); }, 300);
+      if (h[1] === 'recipe') setTimeout(function () { var m = mealsFor('monday', 'dinner')[0]; if (m) openRecipe(m);
+        if (h[2] === 'ticks') document.querySelectorAll('.cooksteps input').forEach(function (c, i) { if (i < 2) c.click(); });
+      }, 300);
+      if (h[1] === 'import') setTimeout(openImport, 300);
       if (h[1] === 'assign') setTimeout(function () { openAssign('monday', 'dinner'); }, 300);
     }
   }
