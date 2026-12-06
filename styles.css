@@ -310,3 +310,13 @@ main{padding-bottom:96px}
 .itmore .idel{flex:0 0 auto;min-height:38px}
 .slist > .itemsearch{width:calc(100% - 32px);display:block}
 .slist > .storegroup.unplaced{margin:8px 8px;padding:2px 8px 6px}
+/* the hidden attribute always wins (search hides rows that are display:flex) */
+[hidden]{display:none!important}
+/* compact item rows: aisle and price on the same line, tap to edit */
+.infochip{border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:999px;padding:4px 10px;font-size:13px;font-weight:600;cursor:pointer;min-height:34px;white-space:nowrap;flex:0 0 auto}
+.infochip.empty{color:var(--mute);font-weight:500}
+.infochip.on{border-color:var(--accent);background:var(--soft)}
+.infochip:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.itmore{padding-left:36px;align-items:center}
+.itmore + .itmore{margin-top:-2px}
+.itmore input:first-child{flex:0 0 80px}

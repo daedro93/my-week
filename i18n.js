@@ -134,6 +134,7 @@
     'On for new lists': 'Activado para listas nuevas', 'Off for new lists': 'Desactivado para listas nuevas',
     'Search the list': 'Buscar en la lista', 'New things, no store yet': 'Cosas nuevas, todavía sin tienda', 'Assign these': 'Asignarlas',
     'Remove from this list': 'Quitar de esta lista',
+    'Aisle and price': 'Pasillo y precio', 'Nothing matches.': 'No hay coincidencias.',
     'Which meals use it': 'Qué comidas lo usan', 'Back to list': 'Volver a la lista', 'Moved to Not found': 'Movido a No encontrado', 'to': 'a',
     'All 3 meals': 'Las 3 comidas', 'Add a meal': 'Agregar una comida',
     'Pick at least one: breakfast, lunch, dinner, snack or complement.': 'Escoge al menos una: desayuno, almuerzo, cena, merienda o acompañamiento.',

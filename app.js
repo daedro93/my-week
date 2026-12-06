@@ -954,6 +954,8 @@
   var storeFilter = '';     // '' = every store
   var sortStore = null;     // the store picked while assigning stores ('' = none picked yet); null = not assigning
   var NO_STORE = '-';
+  var openItems = {};       // things whose aisle/price editor is open
+  var itemQuery = '';       // what is typed in Search the list
 
   // Words that don't change what you buy: "2 small garlic cloves, minced" is garlic.
   var FILLER = ['small', 'medium', 'large', 'big', 'fresh', 'roughly', 'finely', 'chopped', 'diced', 'minced', 'sliced', 'shredded', 'grated', 'optional', 'clove', 'extra'];
@@ -1330,15 +1332,8 @@
     // Search: hides the things that don't match, as you type.
     if ((l.items || []).length > 6) {
       var sw = el('input'); sw.type = 'search'; sw.className = 'urlin itemsearch'; sw.placeholder = '🔍 ' + L.t('Search the list'); sw.autocomplete = 'off';
-      sw.setAttribute('aria-label', L.t('Search the list'));
-      sw.addEventListener('input', function () {
-        var q = sw.value.trim().toLowerCase();
-        card.querySelectorAll('.storegroup').forEach(function (g) {
-          var any = false;
-          g.querySelectorAll('.it3').forEach(function (r) { var hit = !q || r.dataset.name.indexOf(q) >= 0; r.hidden = !hit; if (hit) any = true; });
-          g.hidden = !any;
-        });
-      });
+      sw.setAttribute('aria-label', L.t('Search the list')); sw.value = itemQuery;
+      sw.addEventListener('input', function () { itemQuery = sw.value; applySearch(card); });
       card.appendChild(sw);
     }
     // 4. The things, grouped by store (in your usual order), then by aisle. Things with no store come first.
@@ -1369,6 +1364,7 @@
       card.appendChild(g);
     });
 
+    applySearch(card);
     var foot = el('div', 'btnrow');
     if (l.status === 'active') {
       var fin = el('button', 'nextbtn', L.t('Finish this list')); fin.type = 'button';
@@ -1388,6 +1384,18 @@
     card.appendChild(foot);
     return card;
   }
+  // Hide the things (and stores) that don't match what is typed in Search the list.
+  function applySearch(card) {
+    var q = itemQuery.trim().toLowerCase(), hits = 0;
+    card.querySelectorAll('.storegroup').forEach(function (g) {
+      var any = false;
+      g.querySelectorAll('.it3').forEach(function (r) { var hit = !q || r.dataset.name.indexOf(q) >= 0; r.hidden = !hit; if (hit) { any = true; hits++; } });
+      g.hidden = !any;
+    });
+    var none = card.querySelector('.nohits');
+    if (q && !hits) { if (!none) { none = el('p', 'muted nohits', L.t('Nothing matches.')); var sw = card.querySelector('.itemsearch'); sw.parentNode.insertBefore(none, sw.nextSibling); } }
+    else if (none) none.remove();
+  }
   function doneButtons(l) {
     var row = el('div', 'btnrow');
     var again = el('button', 'nextbtn', '↻ ' + L.t('Use again')); again.type = 'button';
@@ -1405,7 +1413,7 @@
     txt.appendChild(el('span', 'iname', it.name));
     var bits = [];
     if (it.qty) bits.push('~' + it.qty);
-    if (it.aisle) bits.push(L.t('Aisle') + ' ' + it.aisle);
+    if (assigning && it.aisle) bits.push(L.t('Aisle') + ' ' + it.aisle);
     if (bits.length) txt.appendChild(el('span', 'qty', bits.join(' · ')));
     if (assigning) {
       // Tap the thing to put it in the picked store (tap again to take it out).
@@ -1428,37 +1436,64 @@
       it.state = cb.checked ? 'found' : ''; if (cb.checked) it.foundAt = now(); else delete it.foundAt;
       saveList(l);
     });
-    if (it.meals && it.meals.length) {
-      var mb = el('button', 'mealchip change small', it.meals.length === 1 ? '1 ' + L.t('meal') : it.meals.length + ' ' + L.t('meals')); mb.type = 'button';
-      mb.setAttribute('aria-label', L.t('Which meals use it') + ': ' + it.name);
-      mb.addEventListener('click', function () { showMeals(it, l); });
-      r.appendChild(mb);
-    }
+    // Aisle and price sit on the same line; tap them to open the editor under the thing.
+    var isOpen = openItems[l.id + '|' + it.key];
+    var info = el('button', 'infochip' + (isOpen ? ' on' : '')); info.type = 'button';
+    info.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+    info.setAttribute('aria-label', L.t('Aisle and price') + ': ' + it.name);
+    var shown2 = [];
+    if (it.aisle) shown2.push(L.t('Aisle') + ' ' + it.aisle);
+    if (it.price) shown2.push(fmtMoney(money(it.price)));
+    info.textContent = shown2.length ? shown2.join(' · ') + ' ✎' : L.t('Aisle') + ' · ' + L.t('Price') + ' ✎';
+    if (!shown2.length) info.classList.add('empty');
+    info.addEventListener('click', function () {
+      var k = l.id + '|' + it.key;
+      if (openItems[k]) delete openItems[k]; else openItems[k] = 1;
+      renderShop();
+      if (openItems[k]) setTimeout(function () { var f = document.getElementById(id + '-aisle'); if (f) f.focus(); }, 30);
+    });
+    r.appendChild(info);
     if (it.state === 'missing') {
       var bk = el('button', 'ghost small', L.t('Back to list')); bk.type = 'button';
       bk.addEventListener('click', function () { it.state = ''; saveList(l); });
       r.appendChild(bk); cb.hidden = true;
-      return r;
-    }
-    if (!it.state) {
+    } else if (!it.state) {
       var nf = el('button', 'ghost small', L.t('Not found')); nf.type = 'button';
       nf.addEventListener('click', function () { it.state = 'missing'; saveList(l); toast(L.t('Moved to Not found')); });
       r.appendChild(nf);
     }
-    // Aisle and price: kept for this list, and remembered for the next one.
+    if (!isOpen) return r;
+
+    // The editor: aisle, price, which meals use it, take it off the list. Kept for the next list too.
     var more = el('div', 'itmore');
-    var ai = el('input'); ai.type = 'text'; ai.maxLength = 12; ai.value = it.aisle || ''; ai.placeholder = L.t('Aisle'); ai.autocomplete = 'off';
+    var ai = el('input'); ai.type = 'text'; ai.maxLength = 12; ai.value = it.aisle || ''; ai.placeholder = L.t('Aisle'); ai.autocomplete = 'off'; ai.id = id + '-aisle';
     ai.setAttribute('aria-label', L.t('Aisle') + ': ' + it.name);
     var pr = el('input'); pr.type = 'text'; pr.inputMode = 'decimal'; pr.maxLength = 10; pr.value = it.price || ''; pr.autocomplete = 'off';
     var last = infoFor(it.key).price;
     pr.placeholder = last && !it.price ? L.t('Price') + ' (' + L.t('last') + ' ' + last + ')' : L.t('Price') + ' L';
     pr.setAttribute('aria-label', L.t('Price') + ': ' + it.name);
-    ai.addEventListener('change', function () { it.aisle = ai.value.trim(); remember(it); saveList(l); });
-    pr.addEventListener('change', function () { var v = pr.value.trim().replace(/[^0-9.,]/g, '').replace(',', '.'); it.price = v; remember(it); saveList(l); });
-    var rx = el('button', 'ghost small idel', '✕'); rx.type = 'button'; rx.setAttribute('aria-label', L.t('Remove from this list') + ': ' + it.name);
+    function keep() {
+      it.aisle = ai.value.trim();
+      it.price = pr.value.trim().replace(/[^0-9.,]/g, '').replace(',', '.');
+      remember(it);
+    }
+    ai.addEventListener('change', function () { keep(); Progress.d.lists[l.id] = l; l.updated = now(); Progress.save(); });
+    pr.addEventListener('change', function () { keep(); Progress.d.lists[l.id] = l; l.updated = now(); Progress.save(); });
+    [ai, pr].forEach(function (f) { f.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); ok.click(); } }); });
+    var ok = el('button', 'nextbtn slim', L.t('Save')); ok.type = 'button';
+    ok.addEventListener('click', function () { keep(); delete openItems[l.id + '|' + it.key]; saveList(l); });
+    more.appendChild(ai); more.appendChild(pr); more.appendChild(ok);
+    var more2 = el('div', 'itmore');
+    if (it.meals && it.meals.length) {
+      var mb = el('button', 'mealchip change small', (it.meals.length === 1 ? '1 ' + L.t('meal') : it.meals.length + ' ' + L.t('meals')) + ' ›'); mb.type = 'button';
+      mb.setAttribute('aria-label', L.t('Which meals use it') + ': ' + it.name);
+      mb.addEventListener('click', function () { showMeals(it, l); });
+      more2.appendChild(mb);
+    }
+    var rx = el('button', 'ghost small danger', '✕ ' + L.t('Remove from this list')); rx.type = 'button';
     rx.addEventListener('click', function () { l.items = l.items.filter(function (x) { return x !== it; }); saveList(l); toast(L.t('Removed') + ': ' + it.name); });
-    more.appendChild(ai); more.appendChild(pr); more.appendChild(rx);
-    r.appendChild(more);
+    more2.appendChild(rx);
+    r.appendChild(more); r.appendChild(more2);
     return r;
   }
 
@@ -1696,6 +1731,8 @@
       if (h[0] === 'shop' && (h[1] === 'list' || h[1] === 'sort')) setTimeout(function () {
         var l = { id: 'demo', name: 'Groceries', status: 'active', days: P.ORDER.slice(), created: now(), items: buildItems(P.ORDER) };
         var sn = storeNames(); l.items.forEach(function (it, i) { if (i % 3) it.store = sn[i % sn.length] || ''; });
+        l.items[2].aisle = '7'; l.items[2].price = '145'; l.items[4].aisle = '3'; openItems['demo|' + l.items[5].key] = 1;
+        if (h[2] === 'search') itemQuery = 'ga';
         l.items[0].state = 'found'; openListId = 'demo'; Progress.d.lists = { demo: l };
         if (h[1] === 'sort') sortStore = storeNames()[0] || '';
         renderShop();
