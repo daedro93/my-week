@@ -279,7 +279,7 @@
   /* ---------- progress + sync ---------- */
   // pos: your place in each day, by date. shop: shopping checks. Each entry carries "updated" so
   // the newest wins when two devices meet.
-  function blank() { return { pos: {}, shop: {}, cook: {}, lists: {}, itemStore: {}, stores: {}, src: null }; }
+  function blank() { return { pos: {}, shop: {}, cook: {}, lists: {}, itemStore: {}, itemInfo: {}, stores: {}, src: null }; }
   var Progress = {
     d: Object.assign(blank(), readJSON('week.progress', {})),
     save: function () { writeJSON('week.progress', this.d); Sync.schedule(); }
@@ -294,7 +294,7 @@
     Object.keys(d.pos).forEach(function (k) { if ((d.pos[k].updated || 0) < cut) delete d.pos[k]; });
     d.cook = d.cook || {};
     Object.keys(d.cook).forEach(function (k) { if ((d.cook[k].updated || 0) < cut) delete d.cook[k]; });
-    d.lists = d.lists || {}; d.itemStore = d.itemStore || {}; d.stores = d.stores || {};
+    d.lists = d.lists || {}; d.itemStore = d.itemStore || {}; d.itemInfo = d.itemInfo || {}; d.stores = d.stores || {};
     Object.keys(d.lists).forEach(function (k) { if (d.lists[k].deleted && (d.lists[k].updated || 0) < cut) delete d.lists[k]; });
     // keep the 30 newest finished lists
     Object.keys(d.lists).filter(function (k) { return d.lists[k].status === 'done'; })
@@ -323,7 +323,7 @@
           Progress.d = prune({
             pos: mergeMap(Progress.d.pos, f.data.pos), shop: mergeMap(Progress.d.shop, f.data.shop),
             cook: mergeMap(Progress.d.cook, f.data.cook),
-            lists: mergeMap(Progress.d.lists, f.data.lists), itemStore: mergeMap(Progress.d.itemStore, f.data.itemStore),
+            lists: mergeMap(Progress.d.lists, f.data.lists), itemStore: mergeMap(Progress.d.itemStore, f.data.itemStore), itemInfo: mergeMap(Progress.d.itemInfo, f.data.itemInfo),
             stores: mergeMap(Progress.d.stores, f.data.stores),
             src: b && (!a || (b.updated || 0) > (a.updated || 0)) ? b : a
           });
@@ -763,13 +763,27 @@
   // "1 1/2 lb / 680g flank steak (, sliced)" -> { qty: "1 1/2 lb / 680g", name: "flank steak (sliced)" }
   var UNIT = '(?:cups?|c\\.|tbsps?|tablespoons?|tsps?|teaspoons?|lbs?|pounds?|oz|ounces?|g|grams?|kg|kilos?|ml|l|litres?|liters?|cloves?|pinch(?:es)?|cans?|tins?|packets?|bunch(?:es)?|slices?|sticks?|handfuls?|pieces?)';
   var QTY_RE = new RegExp('^((?:(?:\\d+(?:[.,]\\d+)?|\\d+\\/\\d+|[¼½¾⅓⅔⅛])(?:\\s*(?:-|to)\\s*)?\\s*)+' + UNIT + '?\\.?(?:\\s*\\/\\s*(?:\\d+\\/\\d+|\\d+(?:[.,]\\d+)?)\\s*' + UNIT + '?)?)\\s+(.+)$', 'i');
+  // "Each cumin powder, paprika" or "cumin and paprika, each" -> ["Cumin powder", "Paprika"]; anything else -> [name].
+  function splitEach(name) {
+    var n = String(name || '').trim(), m = /^each\s+(?:of\s+)?(.+)$/i.exec(n) || /^(.+?),?\s+each$/i.exec(n);
+    if (!m) return [n];
+    var opt = /\(optional\)/i.test(m[1]) ? ' (optional)' : '';
+    return m[1].replace(/\(optional\)/ig, '').split(/\s*,\s*|\s+and\s+|\s+y\s+/).map(function (x) { return x.trim(); })
+      .filter(Boolean).map(function (x) { return x.charAt(0).toUpperCase() + x.slice(1) + opt; });
+  }
+  // One recipe line -> one or more ingredients: "1 1/2 lb / 680g flank steak (, sliced)" -> { qty: "1 1/2 lb / 680g", name: "Flank steak (sliced)" }
   function splitIngredient(line) {
     var t = String(line).replace(/\(\s*,\s*/g, '(').replace(/\(\(/g, '(').replace(/\)\)/g, ')').replace(/\(\s*note\s*\d+\s*\)/gi, '').replace(/\(\s*\)/g, '').replace(/\s+/g, ' ').trim();
     var m = QTY_RE.exec(t);
     var qty = m ? m[1].trim() : '', name = m ? m[2].trim() : t;
+    var lead = /^(\([^)]*\))\s*(.+)$/.exec(name);           // "(200g) shredded cheese": the bracket is part of the amount
+    if (lead) { qty = (qty + ' ' + lead[1]).trim(); name = lead[2]; }
+    name = name.replace(/^of\s+/i, '');                      // "1 can of black beans"
     var open = (name.match(/\(/g) || []).length - (name.match(/\)/g) || []).length;
-    while (open-- > 0) name += ')';                    // close any bracket the site left open
-    return { name: name.charAt(0).toUpperCase() + name.slice(1), qty: qty, group: guessGroup(name) };
+    while (open-- > 0) name += ')';                          // close any bracket the site left open
+    return splitEach(name).map(function (n) {
+      return { name: n.charAt(0).toUpperCase() + n.slice(1), qty: qty, group: guessGroup(n) };
+    });
   }
   function openImport() {
     var s = makeSheet(L.t('Add from a web address')), box = s.box;
@@ -799,7 +813,7 @@
           s.close();
           openMealEditor(null, null, {
             types: [mealType], name: r.name || '', notes: r.description || '', steps: r.steps || [],
-            ingredients: (r.ingredients || []).map(splitIngredient), source: r.source || url,
+            ingredients: (r.ingredients || []).reduce(function (all, line) { return all.concat(splitIngredient(line)); }, []), source: r.source || url,
             servings: r.servings || '', minutes: r.totalMinutes || 0
           });
           toast(L.t('Check it, pick the days, then Save.'));
@@ -932,20 +946,23 @@
   /* ---------- Shopping lists ---------- */
   // Lists are kept in progress.json (Progress.d.lists) so they sync. A list:
   //   { id, name, status: 'active' | 'done', days, created, updated,
-  //     items: [{ key, name, group, qty, meals: [{ name, qty, times }], store, state: '' | 'found' | 'missing', extra }] }
-  // Progress.d.itemStore remembers where you buy each thing, so the next list is already sorted.
+  //     items: [{ key, name, group, qty, meals: [{ name, qty, times }], store, aisle, price, state: '' | 'found' | 'missing', foundAt, extra }] }
+  // Progress.d.itemInfo remembers, for each thing, the store, aisle and last price, so the next list is already sorted.
   var shopView = readJSON('week.shopView', 'current');   // 'current' | 'done'
   var openListId = readJSON('week.openList', '');
   var listTab = 'buy';      // 'buy' | 'found' | 'missing'
   var storeFilter = '';     // '' = every store
-  var sortStore = null;     // the store picked while sorting; null = not sorting
+  var sortStore = null;     // the store picked while assigning stores ('' = none picked yet); null = not assigning
   var NO_STORE = '-';
 
+  // Words that don't change what you buy: "2 small garlic cloves, minced" is garlic.
+  var FILLER = ['small', 'medium', 'large', 'big', 'fresh', 'roughly', 'finely', 'chopped', 'diced', 'minced', 'sliced', 'shredded', 'grated', 'optional', 'clove', 'extra'];
   // "Sour oranges, for the chorizo" and "sour orange" are the same thing.
   function ingKey(name) {
     var k = String(name || '').toLowerCase().replace(/\([^)]*\)/g, ' ').replace(/[.,;:].*$/, '')
       .replace(/[^a-z0-9ñáéíóúü ]+/g, ' ').replace(/\s+/g, ' ').trim();
-    return k.split(' ').map(function (w) { return w.length > 3 ? w.replace(/oes$/, 'o').replace(/([^s])s$/, '$1') : w; }).join(' ');
+    return k.replace(/^of /, '').split(' ').map(function (w) { return w.length > 3 ? w.replace(/oes$/, 'o').replace(/([^s])s$/, '$1') : w; })
+      .filter(function (w) { return FILLER.indexOf(w) < 0; }).join(' ');
   }
   function storeName(s) { return String(s || '').replace(/^\s*\d+[.)]\s*/, '').trim(); }
   function storeNames() {
@@ -957,19 +974,33 @@
       .forEach(function (k) { if (!extra[k].deleted) add(extra[k].name); });
     return out;
   }
-  // Where you usually buy it: what you chose last time, else the store your plan file lists it under.
-  function storeFor(key) {
-    var r = (Progress.d.itemStore || {})[key];
-    if (r) return r.store || '';
-    var found = '';
-    ((Plan.data && Plan.data.shopping && Plan.data.shopping.stores) || []).some(function (s) {
-      return (s.items || []).some(function (it) {
-        var pk2 = ingKey(it.item);
-        if (pk2 === key || (key.length > 3 && (' ' + pk2 + ' ').indexOf(' ' + key + ' ') >= 0)) { found = storeName(s.store); return true; }
-        return false;
-      });
+  // What you told the app last time about a thing: { store, aisle, price }.
+  function infoFor(key) {
+    var r = (Progress.d.itemInfo || {})[key] || {}, old = (Progress.d.itemStore || {})[key];
+    return { store: r.store != null ? r.store : (old && old.store) || '', aisle: r.aisle || '', price: r.price || '' };
+  }
+  function storeFor(key) { return infoFor(key).store; }
+  function remember(it) {
+    if (it.extra && !it.key) return;
+    Progress.d.itemInfo = Progress.d.itemInfo || {};
+    var prev = infoFor(it.key);
+    Progress.d.itemInfo[it.key] = { store: it.store || '', aisle: it.aisle || prev.aisle || '', price: it.price || prev.price || '', updated: now() };
+  }
+  // Store order: the order you found things in on your last finished list. Stores not used there keep their place after.
+  function orderedStores() {
+    var names = storeNames(), last = lists('done')[0], first = {};
+    if (last) (last.items || []).forEach(function (it) {
+      if (it.state === 'found' && it.store && it.foundAt && (!first[it.store] || it.foundAt < first[it.store])) first[it.store] = it.foundAt;
     });
-    return found;
+    return names.map(function (n, i) { return { n: n, i: i, t: first[n] || Infinity }; })
+      .sort(function (a, b) { return a.t - b.t || a.i - b.i; }).map(function (x) { return x.n; });
+  }
+  function money(n) { var v = parseFloat(String(n).replace(/[^0-9.]/g, '')); return isFinite(v) ? v : 0; }
+  function fmtMoney(v) { return 'L ' + v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function aisleCmp(a, b) {
+    var x = String(a.aisle || ''), y = String(b.aisle || '');
+    if (!x !== !y) return x ? -1 : 1;
+    return x.localeCompare(y, undefined, { numeric: true }) || byGroup(a, b);
   }
 
   // ----- amounts: "1 1/2 lb / 680g" -> 1.5 lb; "4 to 5 lb" -> 4 to 5 lb -----
@@ -1018,15 +1049,19 @@
       var times = (m.days || []).filter(function (d) { return days.indexOf(d) >= 0; }).length;
       if (!times) return;
       (m.ingredients || []).forEach(function (i) {
-        var k = i && i.name ? ingKey(i.name) : '';
-        if (!k) return;
-        if (!map[k]) { map[k] = { key: k, name: i.name, group: i.group || guessGroup(i.name), meals: [] }; order.push(k); }
-        map[k].meals.push({ name: m.name, qty: i.qty || '', times: times });
+        if (!i || !i.name) return;
+        splitEach(i.name).forEach(function (name) {
+          var k = ingKey(name);
+          if (!k || k === 'water') return;
+          if (!map[k]) { map[k] = { key: k, name: name, group: i.group || guessGroup(name), meals: [] }; order.push(k); }
+          map[k].meals.push({ name: m.name, qty: i.qty || '', times: times });
+        });
       });
     });
     return order.map(function (k) {
       var it = map[k];
-      it.qty = suggest(it.meals); it.store = storeFor(k); it.state = ''; it.extra = false;
+      var inf = infoFor(k);
+      it.qty = suggest(it.meals); it.store = inf.store; it.aisle = inf.aisle; it.price = ''; it.state = ''; it.extra = false;
       return it;
     }).sort(byGroup);
   }
@@ -1073,6 +1108,7 @@
         var l = { id: newId(), name: nm.value.trim() || L.t('Groceries'), status: 'active', days: days, created: now(), items: kept };
         openListId = l.id; writeJSON('week.openList', openListId); listTab = 'buy'; storeFilter = '';
         shopView = 'current'; writeJSON('week.shopView', shopView);
+        sortStore = kept.some(function (it) { return !it.store; }) ? '' : null;
         saveList(l);
         if (!kept.length) toast(L.t('No ingredients for those days yet. Add things by hand below.'));
       };
@@ -1114,7 +1150,8 @@
   }
   function useAgain(old) {
     var items = (old.items || []).map(function (it) {
-      var c = JSON.parse(JSON.stringify(it)); c.state = ''; c.store = it.extra ? it.store : (storeFor(it.key) || it.store); return c;
+      var c = JSON.parse(JSON.stringify(it)), inf = infoFor(it.key);
+      c.state = ''; c.price = ''; delete c.foundAt; c.store = inf.store || it.store || ''; c.aisle = inf.aisle || it.aisle || ''; return c;
     });
     var make = function (kept) {
       var l = { id: newId(), name: old.name, status: 'active', days: old.days || [], created: now(), items: kept };
@@ -1136,12 +1173,6 @@
     box.appendChild(ul);
     if (it.qty) box.appendChild(el('p', 'muted small', L.t('Suggested for the list') + ': ' + it.qty + '. ' + L.t('Only a suggestion: check the recipes.')));
   }
-  function rememberStore(it) {
-    if (it.extra) return;
-    Progress.d.itemStore = Progress.d.itemStore || {};
-    Progress.d.itemStore[it.key] = { store: it.store || '', updated: now() };
-  }
-
   function renderShop() {
     var s = Plan.data.shopping || {};
     $('#shopIntro').textContent = s.intro ? pk(s, 'intro') : '';
@@ -1176,10 +1207,12 @@
     var nFound = items.filter(function (i) { return i.state === 'found'; }).length;
     var nMiss = items.filter(function (i) { return i.state === 'missing'; }).length;
     var nBuy = items.length - nFound - nMiss;
+    var spent = items.reduce(function (t, i) { return t + (i.state === 'found' ? money(i.price) : 0); }, 0);
 
     var head = el('button', 'slhead'); head.type = 'button'; head.setAttribute('aria-expanded', open ? 'true' : 'false');
     head.appendChild(el('h2', null, l.name));
     var meta = (l.days && l.days.length ? daysLabel(l.days) + ' · ' : '') + nFound + ' ' + L.t('of') + ' ' + items.length + ' ' + L.t('found');
+    if (spent) meta += ' · ' + fmtMoney(spent);
     if (l.status === 'done') meta = L.t('Finished') + ' ' + shortDate(l.updated) + ' · ' + meta;
     head.appendChild(el('span', 'muted small', meta));
     head.addEventListener('click', function () { openListId = open ? '' : l.id; writeJSON('week.openList', openListId); listTab = 'buy'; storeFilter = ''; sortStore = null; renderShop(); });
@@ -1189,7 +1222,61 @@
       return card;
     }
 
-    // Tabs inside the list: what is left, what you found, what you could not find.
+    var stores = orderedStores();
+    var assigning = sortStore !== null && listTab === 'buy';
+
+    // 1. Stores, at the top. Assigning: pick a store, then tap the things you buy there.
+    var sbar = el('div', 'storebar' + (assigning ? ' on' : ''));
+    var stitle = el('div', 'storetitle');
+    stitle.appendChild(el('b', null, assigning ? L.t('Where do you buy each thing?') : L.t('Stores')));
+    if (listTab === 'buy') {
+      var sb = el('button', assigning ? 'nextbtn slim' : 'ghost small', assigning ? L.t('Done') : '🏪 ' + L.t('Assign stores')); sb.type = 'button';
+      sb.addEventListener('click', function () { sortStore = assigning ? null : ''; renderShop(); });
+      stitle.appendChild(sb);
+    }
+    sbar.appendChild(stitle);
+    if (assigning) sbar.appendChild(el('p', 'muted small', sortStore ? L.t('Now tap the things you buy at') + ' ' + sortStore + '.' : L.t('1. Pick a store. 2. Tap the things you buy there.')));
+    var srow = el('div', 'storerow');
+    function storeChip(label, val) {
+      var b = el('button', 'mealchip change storechip', label); b.type = 'button';
+      var on = assigning ? sortStore === val : storeFilter === val;
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      b.addEventListener('click', function () { if (assigning) sortStore = val; else storeFilter = storeFilter === val ? '' : val; renderShop(); });
+      srow.appendChild(b);
+    }
+    if (!assigning) storeChip(L.t('All stores'), '');
+    stores.forEach(function (n) { storeChip(n, n); });
+    var plus = el('button', 'mealchip change', '+ ' + L.t('Other store')); plus.type = 'button';
+    plus.addEventListener('click', function () {
+      var n = window.prompt(L.t('Name of the store'));
+      n = n && n.trim().slice(0, 40); if (!n) return;
+      if (storeNames().indexOf(n) < 0) {
+        Progress.d.stores = Progress.d.stores || {};
+        Progress.d.stores['st-' + now().toString(36)] = { name: n, created: now(), updated: now() };
+        Progress.save();
+      }
+      if (assigning) sortStore = n;
+      renderShop();
+    });
+    srow.appendChild(plus);
+    sbar.appendChild(srow);
+    if (assigning && sortStore) {
+      var bulk = el('div', 'btnrow');
+      var all = el('button', 'ghost small', L.t('Put the rest in') + ' ' + sortStore); all.type = 'button';
+      all.addEventListener('click', function () {
+        items.forEach(function (it) { if (!it.state && !it.store) { it.store = sortStore; remember(it); } });
+        saveList(l);
+      });
+      var every = el('button', 'ghost small', L.t('Put all in') + ' ' + sortStore); every.type = 'button';
+      every.addEventListener('click', function () {
+        items.forEach(function (it) { if (!it.state) { it.store = sortStore; remember(it); } });
+        saveList(l);
+      });
+      bulk.appendChild(all); bulk.appendChild(every); sbar.appendChild(bulk);
+    }
+    card.appendChild(sbar);
+
+    // 2. Tabs inside the list: what is left, what you found, what you could not find.
     var tabs = el('div', 'seg listtabs'); tabs.setAttribute('role', 'group');
     [['buy', L.t('To buy'), nBuy], ['found', L.t('Found'), nFound], ['missing', L.t('Not found'), nMiss]].forEach(function (x) {
       var b = el('button', null, x[1] + ' (' + x[2] + ')'); b.type = 'button'; b.setAttribute('aria-pressed', listTab === x[0] ? 'true' : 'false');
@@ -1197,72 +1284,48 @@
       tabs.appendChild(b);
     });
     card.appendChild(tabs);
+    if (spent) card.appendChild(el('p', 'spent', L.t('Spent so far') + ': ' + fmtMoney(spent)));
 
-    // Stores: tap one to see only its things. "Sort into stores": tap a store, then tap what you buy there.
-    var stores = storeNames();
-    var sorting = sortStore !== null && listTab === 'buy';
-    var srow = el('div', 'storerow');
-    function storeChip(label, val) {
-      var b = el('button', 'mealchip change storechip', label); b.type = 'button';
-      var on = sorting ? sortStore === val : storeFilter === val;
-      b.setAttribute('aria-pressed', on ? 'true' : 'false');
-      b.addEventListener('click', function () { if (sorting) sortStore = val; else storeFilter = storeFilter === val ? '' : val; renderShop(); });
-      srow.appendChild(b);
-    }
-    if (!sorting) storeChip(L.t('All stores'), '');
-    stores.forEach(function (n) { storeChip(n, n); });
-    if (sorting) storeChip(L.t('No store'), NO_STORE);
-    var plus = el('button', 'mealchip change', '+ ' + L.t('Store')); plus.type = 'button';
-    plus.addEventListener('click', function () {
-      var n = window.prompt(L.t('Name of the store'));
-      n = n && n.trim(); if (!n) return;
-      Progress.d.stores = Progress.d.stores || {};
-      Progress.d.stores['st-' + now().toString(36)] = { name: n.slice(0, 40), created: now(), updated: now() };
-      Progress.save(); if (sorting) sortStore = n; renderShop();
-    });
-    srow.appendChild(plus);
-    card.appendChild(srow);
-    if (listTab === 'buy') {
-      var sb = el('button', 'ghost sortbtn', sorting ? L.t('Done sorting') : '🏪 ' + L.t('Sort into stores')); sb.type = 'button';
-      sb.addEventListener('click', function () { sortStore = sorting ? null : (stores[0] || NO_STORE); renderShop(); });
-      card.appendChild(sb);
-      if (sorting) card.appendChild(el('p', 'warnline small', L.t('Tap a store above, then tap the things you will buy there.')));
-    }
-
-    // The items, grouped by store, then by kind.
-    var shown = items.filter(function (it) {
-      if ((it.state || '') !== (listTab === 'buy' ? '' : listTab)) return false;
-      if (!sorting && storeFilter) return (it.store || '') === storeFilter;
-      return true;
-    });
-    if (!shown.length) card.appendChild(el('p', 'muted', listTab === 'buy' ? (items.length ? L.t('Nothing left to buy here.') : L.t('This list is empty. Add things below.'))
-      : listTab === 'found' ? L.t('Tick things in To buy as you find them.') : L.t('Things you could not find show up here.')));
-    var order = stores.concat(['']);
-    var byStore = {};
-    shown.forEach(function (it) { var k = stores.indexOf(it.store) >= 0 ? it.store : ''; (byStore[k] = byStore[k] || []).push(it); });
-    order.forEach(function (st) {
-      var group = byStore[st]; if (!group) return;
-      card.appendChild(el('div', 'storehead', st || L.t('No store yet')));
-      group.sort(byGroup).forEach(function (it) { card.appendChild(itemRow(l, it, sorting)); });
-    });
-
-    // Anything else: soap, paper towels...
-    if (listTab === 'buy') {
+    // 3. Anything else: soap, paper towels...
+    if (listTab === 'buy' && !assigning) {
       var add = el('form', 'addline');
       var inp = el('input'); inp.type = 'text'; inp.className = 'addin urlin'; inp.maxLength = 80; inp.autocomplete = 'off';
       inp.placeholder = L.t('Add something else (soap, paper towels…)');
-      var ab = el('button', 'ghost', L.t('Add')); ab.type = 'submit';
+      inp.setAttribute('aria-label', L.t('Add something else (soap, paper towels…)'));
+      var ab = el('button', 'nextbtn slim', L.t('Add')); ab.type = 'submit';
       add.appendChild(inp); add.appendChild(ab);
       add.addEventListener('submit', function (e) {
         e.preventDefault();
         var n = inp.value.trim(); if (!n) return;
-        var key = 'x-' + ingKey(n) + '-' + now().toString(36);
-        l.items.push({ key: key, name: n, group: guessGroup(n), qty: '', meals: [], store: storeFilter || '', state: '', extra: true });
+        var key = 'x-' + (ingKey(n) || now().toString(36));
+        if (items.some(function (i) { return i.key === key && !i.state; })) { toast(L.t('Already on the list.')); return; }
+        var inf = infoFor(key);
+        items = l.items = items.filter(function (i) { return i.key !== key; });
+        l.items.push({ key: key, name: n, group: guessGroup(n), qty: '', meals: [], store: storeFilter || inf.store, aisle: inf.aisle, price: '', state: '', extra: true });
         saveList(l);
         setTimeout(function () { var i = $('#shop .addin'); if (i) i.focus(); }, 30);
       });
       card.appendChild(add);
     }
+
+    // 4. The things, grouped by store (in your usual order), then by aisle.
+    var shown = items.filter(function (it) {
+      if ((it.state || '') !== (listTab === 'buy' ? '' : listTab)) return false;
+      if (!assigning && storeFilter) return (it.store || '') === storeFilter;
+      return true;
+    });
+    if (!shown.length) card.appendChild(el('p', 'muted', listTab === 'buy' ? (items.length ? L.t('Nothing left to buy here.') : L.t('This list is empty. Add things above.'))
+      : listTab === 'found' ? L.t('Tick things in To buy as you find them.') : L.t('Things you could not find show up here.')));
+    var byStore = {};
+    shown.forEach(function (it) { var k = stores.indexOf(it.store) >= 0 ? it.store : ''; (byStore[k] = byStore[k] || []).push(it); });
+    (assigning ? [''].concat(stores) : stores.concat([''])).forEach(function (st) {
+      var group = byStore[st]; if (!group) return;
+      var sub = group.reduce(function (t, i) { return t + (i.state === 'found' ? money(i.price) : 0); }, 0);
+      var h = el('div', 'storehead'); h.appendChild(el('span', null, st || L.t('No store yet') + ' (' + group.length + ')'));
+      if (sub) h.appendChild(el('span', 'muted small', fmtMoney(sub)));
+      card.appendChild(h);
+      group.sort(aisleCmp).forEach(function (it) { card.appendChild(itemRow(l, it, assigning)); });
+    });
 
     var foot = el('div', 'btnrow');
     if (l.status === 'active') {
@@ -1292,21 +1355,26 @@
     row.appendChild(again); row.appendChild(back);
     return row;
   }
-  function itemRow(l, it, sorting) {
-    var r = el('div', 'it3' + (it.state === 'found' ? ' done' : '') + (sorting ? ' sorting' : ''));
+  function itemRow(l, it, assigning) {
+    var r = el('div', 'it3' + (it.state === 'found' ? ' done' : '') + (assigning ? ' sorting' : ''));
     var id = 'li-' + l.id + '-' + it.key.replace(/[^a-z0-9-]/gi, '_');
     var txt = el('span', 'itext');
     txt.appendChild(el('span', 'iname', it.name));
-    if (it.qty) txt.appendChild(el('span', 'qty', '~' + it.qty));
-    if (sorting) {
+    var bits = [];
+    if (it.qty) bits.push('~' + it.qty);
+    if (it.aisle) bits.push(L.t('Aisle') + ' ' + it.aisle);
+    if (bits.length) txt.appendChild(el('span', 'qty', bits.join(' · ')));
+    if (assigning) {
       // Tap the thing to put it in the picked store (tap again to take it out).
       var b = el('button', 'frow pick'); b.type = 'button';
-      var inStore = sortStore === NO_STORE ? !it.store : it.store === sortStore;
+      var inStore = !!sortStore && it.store === sortStore;
       b.setAttribute('aria-pressed', inStore ? 'true' : 'false');
       b.appendChild(el('span', 'tick', '')); b.appendChild(txt);
+      if (it.store && !inStore) b.appendChild(el('span', 'storetag', it.store));
       b.addEventListener('click', function () {
-        it.store = sortStore === NO_STORE || it.store === sortStore ? '' : sortStore;
-        rememberStore(it); saveList(l);
+        if (!sortStore) { toast(L.t('Pick a store first.')); return; }
+        it.store = it.store === sortStore ? '' : sortStore;
+        remember(it); saveList(l);
       });
       r.appendChild(b);
       return r;
@@ -1314,7 +1382,10 @@
     var cb = el('input'); cb.type = 'checkbox'; cb.id = id; cb.checked = it.state === 'found';
     var lb = el('label'); lb.setAttribute('for', id); lb.appendChild(txt);
     r.appendChild(cb); r.appendChild(lb);
-    cb.addEventListener('change', function () { it.state = cb.checked ? 'found' : ''; saveList(l); });
+    cb.addEventListener('change', function () {
+      it.state = cb.checked ? 'found' : ''; if (cb.checked) it.foundAt = now(); else delete it.foundAt;
+      saveList(l);
+    });
     if (it.meals && it.meals.length) {
       var mb = el('button', 'mealchip change small', it.meals.length === 1 ? '1 ' + L.t('meal') : it.meals.length + ' ' + L.t('meals')); mb.type = 'button';
       mb.setAttribute('aria-label', L.t('Which meals use it') + ': ' + it.name);
@@ -1325,11 +1396,25 @@
       var bk = el('button', 'ghost small', L.t('Back to list')); bk.type = 'button';
       bk.addEventListener('click', function () { it.state = ''; saveList(l); });
       r.appendChild(bk); cb.hidden = true;
-    } else if (!it.state) {
+      return r;
+    }
+    if (!it.state) {
       var nf = el('button', 'ghost small', L.t('Not found')); nf.type = 'button';
       nf.addEventListener('click', function () { it.state = 'missing'; saveList(l); toast(L.t('Moved to Not found')); });
       r.appendChild(nf);
     }
+    // Aisle and price: kept for this list, and remembered for the next one.
+    var more = el('div', 'itmore');
+    var ai = el('input'); ai.type = 'text'; ai.maxLength = 12; ai.value = it.aisle || ''; ai.placeholder = L.t('Aisle'); ai.autocomplete = 'off';
+    ai.setAttribute('aria-label', L.t('Aisle') + ': ' + it.name);
+    var pr = el('input'); pr.type = 'text'; pr.inputMode = 'decimal'; pr.maxLength = 10; pr.value = it.price || ''; pr.autocomplete = 'off';
+    var last = infoFor(it.key).price;
+    pr.placeholder = last && !it.price ? L.t('Price') + ' (' + L.t('last') + ' ' + last + ')' : L.t('Price') + ' L';
+    pr.setAttribute('aria-label', L.t('Price') + ': ' + it.name);
+    ai.addEventListener('change', function () { it.aisle = ai.value.trim(); remember(it); saveList(l); });
+    pr.addEventListener('change', function () { var v = pr.value.trim().replace(/[^0-9.,]/g, '').replace(',', '.'); it.price = v; remember(it); saveList(l); });
+    more.appendChild(ai); more.appendChild(pr);
+    r.appendChild(more);
     return r;
   }
 
@@ -1567,7 +1652,7 @@
       if (h[0] === 'shop' && (h[1] === 'list' || h[1] === 'sort')) setTimeout(function () {
         var l = { id: 'demo', name: 'Groceries', status: 'active', days: P.ORDER.slice(), created: now(), items: buildItems(P.ORDER) };
         l.items[0].state = 'found'; openListId = 'demo'; Progress.d.lists = { demo: l };
-        if (h[1] === 'sort') sortStore = storeNames()[0] || NO_STORE;
+        if (h[1] === 'sort') sortStore = storeNames()[0] || '';
         renderShop();
       }, 300);
       if (h[1] === 'import') setTimeout(openImport, 300);
